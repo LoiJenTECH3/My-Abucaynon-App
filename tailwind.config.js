@@ -1,10 +1,16 @@
 /** @type {import('tailwindcss').Config} */
+const { colors, fonts } = require("./src/theme/tokens.js");
+
 module.exports = {
-  // NOTE: Update this to include the paths to all files that contain Nativewind classes.
   content: ["./src/**/*.{js,jsx,ts,tsx}"],
   presets: [require("nativewind/preset")],
+  // "class" (not "media") so NativeWind on web doesn't throw when the scheme is set manually.
+  darkMode: "class",
   theme: {
-    extend: {},
+    extend: {
+      colors,
+      fontFamily: fonts,
+    },
   },
   plugins: [],
-}
+};

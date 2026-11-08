@@ -77,7 +77,7 @@ How to use: when an item is done (merged, CI green, QA-checked), change `- [ ]` 
 - [ ] Route guard: onboarding → consent → profile → home
 - [ ] Pending-verification banner + "Visit the hall to verify" screen
 - [ ] `useCan(permission)` hook; staff area hidden for non-staff
-- [ ] Language picker on first launch (persisted)
+- [x] Language picker on first launch (persisted)
 - [ ] Clerk `user.deleted` webhook (scrub PII, revoke tokens)
 - [ ] Tests: permission matrix, consent gate, webhook signature
 - [ ] QA checklist passed (iOS + Android)

@@ -1,0 +1,57 @@
+// Design tokens shared by tailwind.config.js (NativeWind classes) and TS code
+// (gradients, shadows, SVG fills). Values sampled from design/Authentication-Flow.png
+// and design/My Abucaynon App Design System.png.
+
+const colors = {
+  primary: "#0D47A1",
+  "primary-light": "#1976D2",
+  accent: "#FFC107",
+  "accent-dark": "#FFA000",
+  success: "#2E7D32",
+  error: "#D32F2F",
+  surface: "#F5F9FF",
+  border: "#E0E6F2",
+  "text-primary": "#1A1A1A",
+  "text-secondary": "#6B7280",
+  info: "#0288D1",
+  background: "#FFFFFF",
+
+  // Light tints behind status chips / icon tiles (Component Library: Status Chip, Service Card)
+  "primary-surface": "#E8F0FC",
+  "success-surface": "#E8F5E9",
+  "error-surface": "#FDECEA",
+  "info-surface": "#E1F5FE",
+
+  // Auth-flow specific
+  navy: "#0B1468", // headings
+  "navy-soft": "#1B2563", // subtitles
+  ink: "#141B2D", // body + input labels
+  link: "#1438E8", // underlined links
+  "field-border": "#C4D1E4",
+  "dot-inactive": "#AAB4C3",
+};
+
+const fonts = {
+  "poppins-extrabold": ["Poppins_800ExtraBold"],
+  "poppins-bold": ["Poppins_700Bold"],
+  "poppins-semibold": ["Poppins_600SemiBold"],
+  "poppins-medium": ["Poppins_500Medium"],
+  inter: ["Inter_400Regular"],
+  "inter-medium": ["Inter_500Medium"],
+  "inter-semibold": ["Inter_600SemiBold"],
+  "inter-bold": ["Inter_700Bold"],
+};
+
+const gradients = {
+  button: ["#0A6CFA", "#0447DC", "#0335CC"],
+  screen: ["#EDF4FE", "#F7FAFF", "#FAFCFF"],
+  sky: ["#4CA9F2", "#93CCF8", "#D6ECFC", "#EEF6FE", "#F5FAFE"],
+};
+
+// Spacing & Grid: 8-pt system, 16px side margins and gutters on mobile.
+const spacing = { xs: 4, sm: 8, md: 16, lg: 24, xl: 32, xxl: 40, gutter: 16, screenX: 16 };
+
+// Rounded corners for buttons, inputs, chips and cards.
+const radii = { sm: 8, md: 12, lg: 16, pill: 999 };
+
+module.exports = { colors, fonts, gradients, spacing, radii };
