@@ -11,6 +11,7 @@ const en = {
   splash: {
     tagline: "Every Barangay Service\nin One Tap",
     loading: "Loading...",
+    developedBy: "Developed by: LoiJenTECH CodeWizard",
     logoLabel: "Barangay 91 Abucay, Tacloban City seal",
   },
   language: {
@@ -28,6 +29,28 @@ const en = {
     haveAccount: "Already have an account?",
     logIn: "Log In",
     page: "Page {{current}} of {{total}}",
+    goToPage: "Show picture {{page}} of {{total}}",
+    slides: {
+      documents: {
+        label: "A phone showing a Barangay Clearance request that is ready for pickup",
+        screenTitle: "Request Details",
+        docName: "Barangay Clearance",
+        submitted: "Submitted",
+        review: "Under review",
+        ready: "Ready for pickup",
+        released: "Released",
+      },
+      services: {
+        label: "A phone showing barangay services: report a problem, book the court, lost and found, and activities",
+        screenTitle: "Services",
+        report: "Report a Problem",
+        booking: "Book Court",
+        lostFound: "Lost & Found",
+        activities: "Activities",
+        notifTitle: "Booking approved",
+        notifBody: "Court · Sat 7:00 PM",
+      },
+    },
   },
   signIn: {
     title: "Log In",

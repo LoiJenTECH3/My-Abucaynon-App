@@ -2,20 +2,48 @@ import { Image } from "expo-image";
 import { router } from "expo-router";
 import { ArrowRight } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
-import { Text, View } from "react-native";
+import { Text, useWindowDimensions, View } from "react-native";
 
 import { authImages } from "../assets";
 import { AuthScreen } from "../components/AuthScreen";
+import {
+  DocumentsIllustration,
+  ILLUSTRATION_RATIO,
+  ServicesIllustration,
+} from "../components/FeatureIllustrations";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { TextLink } from "../components/TextLink";
-
-/** welcome-family.png is 1210×1140 and runs edge to edge, like the mockup. */
-const FAMILY_RATIO = 1210 / 1140;
-const PAGES = 3;
-const CURRENT_PAGE = 0;
+import { type CarouselSlide, WelcomeCarousel } from "../components/WelcomeCarousel";
 
 export function WelcomeScreen() {
   const { t } = useTranslation();
+  const { width } = useWindowDimensions();
+
+  // welcome-family.png is 1210×1140; the feature slides use the same shape.
+  const slides: CarouselSlide[] = [
+    {
+      key: "family",
+      accessibilityLabel: t("welcome.illustrationLabel"),
+      render: (w) => (
+        <Image
+          source={authImages.welcomeFamily}
+          style={{ width: w, aspectRatio: ILLUSTRATION_RATIO }}
+          contentFit="contain"
+          accessible={false}
+        />
+      ),
+    },
+    {
+      key: "documents",
+      accessibilityLabel: t("welcome.slides.documents.label"),
+      render: (w) => <DocumentsIllustration width={w} />,
+    },
+    {
+      key: "services",
+      accessibilityLabel: t("welcome.slides.services.label"),
+      render: (w) => <ServicesIllustration width={w} />,
+    },
+  ];
 
   return (
     <AuthScreen
@@ -46,33 +74,13 @@ export function WelcomeScreen() {
         </Text>
       </View>
 
-      <Image
-        source={authImages.welcomeFamily}
-        // Negative margins cancel AuthScreen's 19pt gutter so the art bleeds to both edges.
-        style={{ aspectRatio: FAMILY_RATIO, marginTop: -7, marginHorizontal: -19 }}
-        contentFit="contain"
-        accessibilityLabel={t("welcome.illustrationLabel")}
-      />
-
-      <View
-        className="mt-[18px] flex-row justify-center gap-[14px]"
-        accessible
-        accessibilityLabel={t("welcome.page", { current: CURRENT_PAGE + 1, total: PAGES })}
-      >
-        {Array.from({ length: PAGES }, (_, i) => (
-          <View
-            key={i}
-            className={
-              i === CURRENT_PAGE
-                ? "h-[16px] w-[16px] rounded-full bg-[#1F4FF2]"
-                : "h-[16px] w-[16px] rounded-full border-[2.5px] border-dot-inactive"
-            }
-          />
-        ))}
+      {/* Negative margins cancel AuthScreen's 19pt gutter so the slides bleed to both edges. */}
+      <View style={{ marginTop: -7, marginHorizontal: -19 }}>
+        <WelcomeCarousel slides={slides} height={width / ILLUSTRATION_RATIO} />
       </View>
 
       <PrimaryButton
-        className="mt-[34px]"
+        className="mt-[18px]"
         height={72}
         label={t("welcome.getStarted")}
         onPress={() => router.push("/sign-up")}

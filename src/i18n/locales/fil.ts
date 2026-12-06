@@ -13,6 +13,8 @@ const fil: Translation = {
   splash: {
     tagline: "Lahat ng Serbisyo ng Barangay\nsa Isang Pindot",
     loading: "Naglo-load...",
+    // Developer credit stays in English in every language (by request).
+    developedBy: "Developed by: LoiJenTECH CodeWizard",
     logoLabel: "Selyo ng Barangay 91 Abucay, Lungsod ng Tacloban",
   },
   language: {
@@ -29,6 +31,28 @@ const fil: Translation = {
     haveAccount: "May account ka na?",
     logIn: "Mag-log In",
     page: "Pahina {{current}} ng {{total}}",
+    goToPage: "Ipakita ang larawan {{page}} ng {{total}}",
+    slides: {
+      documents: {
+        label: "Isang telepono na nagpapakita ng hiling na Barangay Clearance na handa nang kunin",
+        screenTitle: "Detalye ng Hiling",
+        docName: "Barangay Clearance",
+        submitted: "Naipasa",
+        review: "Sinusuri",
+        ready: "Handa nang kunin",
+        released: "Naibigay na",
+      },
+      services: {
+        label: "Isang telepono na nagpapakita ng mga serbisyo ng barangay: mag-ulat ng problema, mag-book ng court, nawala at nahanap, at mga aktibidad",
+        screenTitle: "Mga Serbisyo",
+        report: "Mag-ulat ng Problema",
+        booking: "Mag-book ng Court",
+        lostFound: "Nawala at Nahanap",
+        activities: "Mga Aktibidad",
+        notifTitle: "Naaprubahan ang booking",
+        notifBody: "Court · Sab 7:00 PM",
+      },
+    },
   },
   signIn: {
     title: "Mag-log In",

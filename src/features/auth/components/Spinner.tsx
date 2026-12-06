@@ -1,20 +1,19 @@
 import { useEffect } from "react";
 import { View } from "react-native";
 import Animated, {
+  cancelAnimation,
   Easing,
   interpolate,
   interpolateColor,
-  useAnimatedProps,
+  ReduceMotion,
   useAnimatedStyle,
   useSharedValue,
   withRepeat,
   withTiming,
 } from "react-native-reanimated";
-import Svg, { Circle } from "react-native-svg";
+import Svg, { Circle, Path } from "react-native-svg";
 
 import { colors } from "@/theme";
-
-const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 /** Philippine-flag / barangay-seal colors from the design system. */
 const BLUE = colors["primary-light"] ?? "#1976D2";
@@ -22,64 +21,119 @@ const RED = colors.error ?? "#D32F2F";
 const YELLOW = colors.accent ?? "#FFC107";
 const TRACK = "#E3E8F1";
 
+/** Three arcs, one per color, spaced evenly around the ring (120° apart). */
+const ARC_COLORS = [BLUE, RED, YELLOW];
+/** Each arc's length; the remaining 20° per third is a gap showing the grey track. */
+const ARC_DEGREES = 100;
+/** Small pieces per arc that make its fading tail; more = smoother fade. */
+const SEGMENTS = 24;
+/** Tail strength at its faintest (0 = track grey, 1 = full color). */
+const TAIL_MIN = 0.05;
+
+/** One full turn at constant speed. */
+const SPIN_MS = 1100;
+/** Center dot fades blue → red → yellow → blue once per loop. */
+const COLOR_MS = 2400;
+const PULSE_MS = 800;
+
+/** The OS "reduce motion" setting would freeze a loader, which looks like a hung app. */
+const ALWAYS = ReduceMotion.Never;
+
+type Rgb = [number, number, number];
+
+function hexToRgb(hex: string): Rgb {
+  const n = parseInt(hex.replace("#", ""), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
 /**
- * One "beat": the arc grows then shrinks. Each beat shows one color, so a full
- * blue → red → yellow cycle (3 beats = 2.4s) fits inside the 2.5s splash.
+ * `color` faded toward the grey track by strength t ∈ [0, 1]. Blending colors
+ * (instead of opacity) keeps the slightly overlapping pieces free of dark seams.
  */
-const BEAT_MS = 800;
-const SPIN_MS = 1000;
+function fade(color: string, t: number) {
+  const a = hexToRgb(TRACK);
+  const b = hexToRgb(color);
+  const [R, G, B] = [0, 1, 2].map((k) => Math.round(a[k] + (b[k] - a[k]) * t));
+  return `rgb(${R}, ${G}, ${B})`;
+}
 
-/** Hold each color for most of a beat, then blend into the next while the arc shrinks. */
-const COLOR_STOPS = [0, 0.6, 1, 1.6, 2, 2.6, 3];
-const COLOR_VALUES = [BLUE, BLUE, RED, RED, YELLOW, YELLOW, BLUE];
-
-/** Shortest and longest visible arc, as a share of the circle. */
-const MIN_ARC = 0.1;
-const MAX_ARC = 0.72;
+/** SVG arc on a circle (center c, radius r) from a0 to a1 degrees, 0 = 12 o'clock, clockwise. */
+function arcPath(c: number, r: number, a0: number, a1: number) {
+  const rad = (a: number) => ((a - 90) * Math.PI) / 180;
+  const large = a1 - a0 > 180 ? 1 : 0;
+  return `M ${c + r * Math.cos(rad(a0))} ${c + r * Math.sin(rad(a0))} A ${r} ${r} 0 ${large} 1 ${
+    c + r * Math.cos(rad(a1))
+  } ${c + r * Math.sin(rad(a1))}`;
+}
 
 /**
- * Splash loading spinner: a rounded arc that spins, "breathes" (grows and shrinks),
- * and cycles blue → red → yellow, with a matching center dot that pulses on each beat.
- * Decorative; pair it with a visible "Loading..." label (which carries the a11y role).
+ * Splash loading spinner: three arcs (blue, red, yellow) chase each other around
+ * the ring at a steady speed, forever. Each arc has a bright rounded head and a
+ * tail that fades into the grey track. A center dot fades through the same three
+ * colors and gently pulses.
+ *
+ * The arcs are static SVG; only the View rotation and the dot are animated, which
+ * Reanimated runs natively on every device. Decorative; pair it with a visible
+ * "Loading..." label (which carries the a11y role).
  * Uses `.get()` / `.set()` on shared values for React Compiler compatibility.
  */
 export function Spinner({ size = 52, stroke = 6 }: { size?: number; stroke?: number }) {
-  const spin = useSharedValue(0); // 0 → 1 per revolution
-  const beat = useSharedValue(0); // 0 → 1 → 0 per beat (arc length + dot pulse)
-  const hue = useSharedValue(0); // 0 → 3 across three beats (blue, red, yellow)
+  const spin = useSharedValue(0); // 0 → 1 per turn, linear, forever
+  const hue = useSharedValue(0); // 0 → 3 per color loop
+  const pulse = useSharedValue(0); // 0 → 1 → 0
 
   useEffect(() => {
-    spin.set(withRepeat(withTiming(1, { duration: SPIN_MS, easing: Easing.linear }), -1, false));
-    beat.set(
+    spin.set(
       withRepeat(
-        withTiming(1, { duration: BEAT_MS / 2, easing: Easing.inOut(Easing.cubic) }),
+        withTiming(1, { duration: SPIN_MS, easing: Easing.linear, reduceMotion: ALWAYS }),
         -1,
-        true,
+        false,
+        undefined,
+        ALWAYS,
       ),
     );
-    hue.set(withRepeat(withTiming(3, { duration: BEAT_MS * 3, easing: Easing.linear }), -1, false));
-  }, [spin, beat, hue]);
+    hue.set(
+      withRepeat(
+        withTiming(3, { duration: COLOR_MS, easing: Easing.linear, reduceMotion: ALWAYS }),
+        -1,
+        false,
+        undefined,
+        ALWAYS,
+      ),
+    );
+    pulse.set(
+      withRepeat(
+        withTiming(1, {
+          duration: PULSE_MS / 2,
+          easing: Easing.inOut(Easing.quad),
+          reduceMotion: ALWAYS,
+        }),
+        -1,
+        true,
+        undefined,
+        ALWAYS,
+      ),
+    );
+    return () => {
+      cancelAnimation(spin);
+      cancelAnimation(hue);
+      cancelAnimation(pulse);
+    };
+  }, [spin, hue, pulse]);
 
+  const c = size / 2;
   const r = (size - stroke) / 2;
-  const circumference = 2 * Math.PI * r;
   const dotSize = Math.round(size * 0.2);
+  const step = ARC_DEGREES / SEGMENTS;
 
   const spinStyle = useAnimatedStyle(() => ({
     transform: [{ rotate: `${spin.get() * 360}deg` }],
   }));
 
-  const arcProps = useAnimatedProps(() => {
-    const visible = interpolate(beat.get(), [0, 1], [MIN_ARC, MAX_ARC]);
-    return {
-      strokeDashoffset: circumference * (1 - visible),
-      stroke: interpolateColor(hue.get(), COLOR_STOPS, COLOR_VALUES),
-    };
-  });
-
   const dotStyle = useAnimatedStyle(() => ({
-    backgroundColor: interpolateColor(hue.get(), COLOR_STOPS, COLOR_VALUES),
-    transform: [{ scale: interpolate(beat.get(), [0, 1], [0.55, 1]) }],
-    opacity: interpolate(beat.get(), [0, 1], [0.6, 1]),
+    backgroundColor: interpolateColor(hue.get(), [0, 1, 2, 3], [BLUE, RED, YELLOW, BLUE]),
+    transform: [{ scale: interpolate(pulse.get(), [0, 1], [0.55, 1]) }],
+    opacity: interpolate(pulse.get(), [0, 1], [0.7, 1]),
   }));
 
   return (
@@ -90,17 +144,25 @@ export function Spinner({ size = 52, stroke = 6 }: { size?: number; stroke?: num
     >
       <Animated.View style={[{ position: "absolute", width: size, height: size }, spinStyle]}>
         <Svg width={size} height={size}>
-          <Circle cx={size / 2} cy={size / 2} r={r} stroke={TRACK} strokeWidth={stroke} fill="none" />
-          <AnimatedCircle
-            cx={size / 2}
-            cy={size / 2}
-            r={r}
-            strokeWidth={stroke}
-            strokeLinecap="round"
-            fill="none"
-            strokeDasharray={`${circumference} ${circumference}`}
-            animatedProps={arcProps}
-          />
+          <Circle cx={c} cy={c} r={r} stroke={TRACK} strokeWidth={stroke} fill="none" />
+          {ARC_COLORS.map((color, arc) => {
+            const start = arc * 120;
+            return Array.from({ length: SEGMENTS }, (_, i) => {
+              const p = i / (SEGMENTS - 1); // 0 = tail, 1 = head (clockwise = spin direction)
+              const a0 = start + i * step;
+              const a1 = start + Math.min((i + 1) * step + 0.8, ARC_DEGREES);
+              return (
+                <Path
+                  key={`${arc}-${i}`}
+                  d={arcPath(c, r, a0, a1)}
+                  stroke={fade(color, TAIL_MIN + (1 - TAIL_MIN) * p * p)}
+                  strokeWidth={stroke}
+                  strokeLinecap={i === SEGMENTS - 1 ? "round" : "butt"}
+                  fill="none"
+                />
+              );
+            });
+          })}
         </Svg>
       </Animated.View>
       <Animated.View

@@ -29,6 +29,8 @@ const LOGO_TOP = 10;
 const LOGO_SIZE = 150;
 /** White panel ("Choose Language") starts here; the heading centers at ≈ +375. */
 const HEADER_HEIGHT = 358;
+/** Pushes "Choose Language" and the options down, clear of the white curve's edge. */
+const PANEL_TOP_OFFSET = 32;
 const HEADING_TO_OPTIONS = 30;
 const OPTION_GAP = 15;
 const OPTIONS_TO_CONTINUE = 29;
@@ -126,7 +128,13 @@ export function LanguagePickerScreen() {
         </View>
 
         {/* Choose Language panel */}
-        <View style={{ paddingHorizontal: SIDE_MARGIN, paddingBottom: 8 }}>
+        <View
+          style={{
+            paddingTop: PANEL_TOP_OFFSET,
+            paddingHorizontal: SIDE_MARGIN,
+            paddingBottom: 8,
+          }}
+        >
           <Text
             accessibilityRole="header"
             className="text-center font-poppins-bold text-[26px] leading-[34px] text-navy"
@@ -155,15 +163,18 @@ export function LanguagePickerScreen() {
       </ScrollView>
 
       {/* Fixed footer: Continue always visible above the blue + yellow waves */}
-      <View
-        style={{
-          paddingTop: OPTIONS_TO_CONTINUE - 8,
-          paddingHorizontal: SIDE_MARGIN + CONTINUE_INSET,
-          paddingBottom: WAVES_HEIGHT - 18 + insets.bottom,
-        }}
-      >
-        <SplashWaves height={WAVES_HEIGHT + insets.bottom} />
-        <ContinueButton label={t("language.continue")} onPress={onContinue} />
+      <View style={{ width }}>
+        {/* Waves sit outside the padded box so they span the full screen width */}
+        <SplashWaves width={width} height={WAVES_HEIGHT + insets.bottom} />
+        <View
+          style={{
+            paddingTop: OPTIONS_TO_CONTINUE - 8,
+            paddingHorizontal: SIDE_MARGIN + CONTINUE_INSET,
+            paddingBottom: WAVES_HEIGHT - 18 + insets.bottom,
+          }}
+        >
+          <ContinueButton label={t("language.continue")} onPress={onContinue} />
+        </View>
       </View>
     </View>
   );

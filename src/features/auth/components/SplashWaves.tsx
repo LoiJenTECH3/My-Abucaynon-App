@@ -6,10 +6,17 @@ export const SPLASH_WAVES_HEIGHT = 200;
  * Yellow + blue ribbons at the bottom of the Splash screen. Curves traced from
  * design/Authentication-Flow.png; viewBox is 393×200 (bottom 200pt of the screen).
  */
-export function SplashWaves({ height = SPLASH_WAVES_HEIGHT }: { height?: number }) {
+export function SplashWaves({
+  height = SPLASH_WAVES_HEIGHT,
+  width = "100%",
+}: {
+  height?: number;
+  /** Pass the screen width when the parent has side padding, so the waves reach both edges. */
+  width?: number | `${number}%`;
+}) {
   return (
     <Svg
-      width="100%"
+      width={width}
       height={height}
       viewBox="0 0 393 200"
       preserveAspectRatio="none"
