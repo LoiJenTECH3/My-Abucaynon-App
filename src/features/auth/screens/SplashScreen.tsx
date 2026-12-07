@@ -6,17 +6,15 @@ import { useTranslation } from "react-i18next";
 import { Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { DESIGN_WIDTH } from "@/lib/responsive";
 import { languageHydrated } from "@/stores/language";
 
 import { authImages } from "../assets";
 import { SPLASH_WAVES_HEIGHT, SplashWaves } from "../components/SplashWaves";
 import { Spinner } from "../components/Spinner";
+import { fitSky, SKY_RATIO, STATUS_BAR_SKY } from "../sky";
 
 const SPLASH_DURATION_MS = 2500;
-/** splash-top.png is 1179×1939 (@3x) and starts right under the status bar. */
-const SKY_RATIO = 1179 / 1939;
-/** Sky colour behind the status bar, sampled from the top row of splash-top.png. */
-const STATUS_BAR_SKY = "#83C8FD";
 /** In splash-top.png the white curve is fully clear of the lake ~88% of the way down (at center). */
 const SKY_WHITE_AT = 0.88;
 /** SplashWaves' top edge near the center of the screen (viewBox y ≈ 130 of 200). */
@@ -26,17 +24,28 @@ const SPINNER_SIZE = 41;
 const SPINNER_STROKE = 5;
 /** Spinner + gap (16) + "Loading..." line (24) + gap (10) + credit line (18). */
 const SPINNER_BLOCK_HEIGHT = SPINNER_SIZE + 16 + 24 + 10 + 18;
+/** Least white space kept above and below the spinner block. */
+const SPINNER_MIN_GAP = 16;
+/** Sky visible above the curve on the 393pt design phone; the logo block scales against it. */
+const DESIGN_SKY_ABOVE_CURVE = (DESIGN_WIDTH / SKY_RATIO) * SKY_WHITE_AT;
+const LOGO_SIZE = 212;
+const LOGO_TOP = 49;
 
 export function SplashScreen() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
 
-  // Center the spinner in the white gap between the photo's curve and the waves,
-  // so it never sits on the lake (wide phones) or the waves (short phones).
-  const whiteTop = insets.top + (width / SKY_RATIO) * SKY_WHITE_AT;
+  // The photo's white curve must leave room for the spinner block above the waves.
+  // Short phones (SE) and wide screens (foldables, iPad) crop the top of the sky.
   const wavesTop = height - WAVES_TOP_FROM_BOTTOM;
+  const maxWhiteTop = wavesTop - SPINNER_BLOCK_HEIGHT - 2 * SPINNER_MIN_GAP;
+  const sky = fitSky(width, SKY_WHITE_AT, maxWhiteTop - insets.top);
+  const whiteTop = insets.top + sky.curveY;
+  // Center the spinner in the white gap between the photo's curve and the waves.
   const spinnerTop = whiteTop + Math.max(0, (wavesTop - whiteTop - SPINNER_BLOCK_HEIGHT) / 2);
+  // Shrink the logo with the visible sky so it stays above the lake on short phones.
+  const logoScale = Math.min(1, Math.max(0.6, sky.curveY / DESIGN_SKY_ABOVE_CURVE));
 
   useEffect(() => {
     let cancelled = false;
@@ -59,16 +68,21 @@ export function SplashScreen() {
       <View style={{ height: insets.top, backgroundColor: STATUS_BAR_SKY }} />
       <Image
         source={authImages.splashTop}
-        style={{ position: "absolute", top: insets.top, left: 0, width: "100%", aspectRatio: SKY_RATIO }}
+        style={{ position: "absolute", top: insets.top, left: 0, width: "100%", height: sky.height }}
         contentFit="cover"
+        contentPosition="bottom"
         accessible={false}
       />
       <SplashWaves />
 
-      <View className="items-center">
+      <View className="items-center px-6">
         <Image
           source={authImages.logo}
-          style={{ width: 212, height: 212, marginTop: 49 }}
+          style={{
+            width: Math.round(LOGO_SIZE * logoScale),
+            height: Math.round(LOGO_SIZE * logoScale),
+            marginTop: Math.round(LOGO_TOP * logoScale),
+          }}
           contentFit="contain"
           accessibilityLabel={t("splash.logoLabel")}
         />
@@ -80,7 +94,7 @@ export function SplashScreen() {
         </Text>
       </View>
 
-      <View className="absolute inset-x-0 items-center" style={{ top: spinnerTop }}>
+      <View className="absolute inset-x-0 items-center px-6" style={{ top: spinnerTop }}>
         <Spinner size={SPINNER_SIZE} stroke={SPINNER_STROKE} />
         <Text
           accessibilityRole="progressbar"

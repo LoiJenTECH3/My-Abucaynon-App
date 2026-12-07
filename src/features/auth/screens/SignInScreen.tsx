@@ -5,6 +5,8 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, Text, View } from "react-native";
 
+import { useResponsive } from "@/lib/responsive";
+
 import { authImages } from "../assets";
 import { AuthScreen } from "../components/AuthScreen";
 import { AuthTextField } from "../components/AuthTextField";
@@ -18,6 +20,8 @@ export function SignInScreen() {
   const { t } = useTranslation();
   const [remember, setRemember] = useState(true);
   const { signInWith, pending, failed } = useSocialSignIn();
+  const { ms } = useResponsive();
+  const logoSize = ms(128);
 
   return (
     <AuthScreen
@@ -36,7 +40,7 @@ export function SignInScreen() {
       <View className="items-center">
         <Image
           source={authImages.logo}
-          style={{ width: 128, height: 128, marginTop: 3 }}
+          style={{ width: logoSize, height: logoSize, marginTop: 3 }}
           contentFit="contain"
           accessibilityLabel={t("splash.logoLabel")}
         />
@@ -45,7 +49,8 @@ export function SignInScreen() {
         </Text>
         <Text
           accessibilityRole="header"
-          className="mt-[27px] font-poppins-extrabold text-[37px] leading-[48px] text-navy"
+          style={{ marginTop: ms(27) }}
+          className="font-poppins-extrabold text-[37px] leading-[48px] text-navy"
         >
           {t("signIn.title")}
         </Text>

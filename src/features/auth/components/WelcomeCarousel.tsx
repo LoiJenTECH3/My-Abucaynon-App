@@ -5,7 +5,6 @@ import {
   type NativeSyntheticEvent,
   Pressable,
   View,
-  useWindowDimensions,
 } from "react-native";
 import Animated, {
   Extrapolation,
@@ -32,8 +31,12 @@ export type CarouselSlide = {
 
 type Props = {
   slides: CarouselSlide[];
+  /** Page width: one slide per page (the auth column width, not always the screen). */
+  width: number;
   /** Height of every slide (they all share one shape). */
   height: number;
+  /** Width each slide's artwork is drawn at, centered in the page. Defaults to `width`. */
+  artWidth?: number;
 };
 
 /**
@@ -43,9 +46,8 @@ type Props = {
  * runs when the OS "reduce motion" setting is on, so nothing moves under them.
  * Uses `.get()` / `.set()` on shared values for React Compiler compatibility.
  */
-export function WelcomeCarousel({ slides, height }: Props) {
+export function WelcomeCarousel({ slides, width, height, artWidth = width }: Props) {
   const { t } = useTranslation();
-  const { width } = useWindowDimensions();
   const reduceMotion = useReducedMotion();
   const scrollRef = useAnimatedRef<Animated.ScrollView>();
   const scrollX = useSharedValue(0);
@@ -96,9 +98,9 @@ export function WelcomeCarousel({ slides, height }: Props) {
             accessibilityRole="image"
             accessibilityLabel={slide.accessibilityLabel}
             importantForAccessibility={i === page ? "yes" : "no-hide-descendants"}
-            style={{ width, height }}
+            style={{ width, height, alignItems: "center", justifyContent: "center" }}
           >
-            {slide.render(width)}
+            {slide.render(artWidth)}
           </View>
         ))}
       </Animated.ScrollView>

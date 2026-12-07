@@ -4,14 +4,19 @@ import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, TextInput, View } from "react-native";
 
+import { useResponsive } from "@/lib/responsive";
 import { fontFamily } from "@/theme";
 
 import { authDemo, authImages } from "../assets";
-import { AuthScreen } from "../components/AuthScreen";
+import { AUTH_GUTTER, AuthScreen } from "../components/AuthScreen";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { TextLink } from "../components/TextLink";
 
 const CODE_LENGTH = 6;
+/** Code box size from the mockup (393pt phone) and the least space between boxes. */
+const BOX_WIDTH = 54;
+const BOX_HEIGHT = 58;
+const BOX_MIN_GAP = 6;
 
 export function VerifyScreen() {
   const { t } = useTranslation();
@@ -19,6 +24,13 @@ export function VerifyScreen() {
   const [digits, setDigits] = useState<string[]>(authDemo.otp.split(""));
   const [seconds, setSeconds] = useState(authDemo.resendSeconds);
   const inputs = useRef<(ComponentRef<typeof TextInput> | null)[]>([]);
+  const { contentWidth, ms } = useResponsive();
+  // Six boxes must fit side by side, even 320pt wide (iPhone SE with Display Zoom).
+  const rowWidth = contentWidth - 2 * AUTH_GUTTER;
+  const boxWidth = Math.min(BOX_WIDTH, Math.floor((rowWidth - (CODE_LENGTH - 1) * BOX_MIN_GAP) / CODE_LENGTH));
+  const boxHeight = Math.max(48, Math.round((boxWidth * BOX_HEIGHT) / BOX_WIDTH));
+  const digitSize = Math.min(30, Math.round(boxWidth * 0.56));
+  const illustrationSize = ms(215);
 
   useEffect(() => {
     if (seconds <= 0) return;
@@ -37,7 +49,7 @@ export function VerifyScreen() {
       <View className="items-center">
         <Image
           source={authImages.verify}
-          style={{ width: 215, height: 215, marginTop: -5 }}
+          style={{ width: illustrationSize, height: illustrationSize, marginTop: -5 }}
           contentFit="contain"
           accessibilityLabel={t("verify.illustrationLabel")}
         />
@@ -68,11 +80,16 @@ export function VerifyScreen() {
             }}
             keyboardType="number-pad"
             maxLength={2}
+            // The box has a fixed size, so cap how far system font scaling can grow the digit.
+            maxFontSizeMultiplier={1.3}
             textContentType="oneTimeCode"
             accessibilityLabel={t("verify.codeLabel", { n: i + 1 })}
-            className="h-[58px] w-[54px] rounded-[12px] border-2 border-field-border bg-white text-center text-[30px] text-black"
+            className="rounded-[12px] border-2 border-field-border bg-white text-center text-black"
             style={
               {
+                width: boxWidth,
+                height: boxHeight,
+                fontSize: digitSize,
                 fontFamily: fontFamily.poppinsSemiBold,
                 outlineStyle: "none",
                 shadowColor: "#2A4D8F",

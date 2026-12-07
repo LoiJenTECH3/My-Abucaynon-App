@@ -2,10 +2,12 @@ import { Image } from "expo-image";
 import { router } from "expo-router";
 import { ArrowRight } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
-import { Text, useWindowDimensions, View } from "react-native";
+import { Text, View } from "react-native";
+
+import { useResponsive } from "@/lib/responsive";
 
 import { authImages } from "../assets";
-import { AuthScreen } from "../components/AuthScreen";
+import { AUTH_GUTTER, AuthScreen } from "../components/AuthScreen";
 import {
   DocumentsIllustration,
   ILLUSTRATION_RATIO,
@@ -17,7 +19,10 @@ import { type CarouselSlide, WelcomeCarousel } from "../components/WelcomeCarous
 
 export function WelcomeScreen() {
   const { t } = useTranslation();
-  const { width } = useWindowDimensions();
+  const { contentWidth, heightScale, ms } = useResponsive();
+  // Slides page across the whole column; the artwork shrinks on short phones (SE)
+  // so the Get Started button stays on screen.
+  const artWidth = Math.round(contentWidth * heightScale);
 
   // welcome-family.png is 1210×1140; the feature slides use the same shape.
   const slides: CarouselSlide[] = [
@@ -62,7 +67,8 @@ export function WelcomeScreen() {
       <View className="items-center">
         <Text
           accessibilityRole="header"
-          className="mt-[35px] text-center font-poppins-extrabold text-[28px] leading-[34px] text-navy"
+          style={{ marginTop: ms(35) }}
+          className="text-center font-poppins-extrabold text-[28px] leading-[34px] text-navy"
         >
           {t("welcome.titleTop")}
         </Text>
@@ -74,9 +80,14 @@ export function WelcomeScreen() {
         </Text>
       </View>
 
-      {/* Negative margins cancel AuthScreen's 19pt gutter so the slides bleed to both edges. */}
-      <View style={{ marginTop: -7, marginHorizontal: -19 }}>
-        <WelcomeCarousel slides={slides} height={width / ILLUSTRATION_RATIO} />
+      {/* Negative margins cancel AuthScreen's gutter so the slides bleed to both edges. */}
+      <View style={{ marginTop: -7, marginHorizontal: -AUTH_GUTTER }}>
+        <WelcomeCarousel
+          slides={slides}
+          width={contentWidth}
+          height={artWidth / ILLUSTRATION_RATIO}
+          artWidth={artWidth}
+        />
       </View>
 
       <PrimaryButton

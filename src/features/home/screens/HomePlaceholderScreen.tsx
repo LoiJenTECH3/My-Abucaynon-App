@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { StatusChip } from "@/components/ui/StatusChip";
 import { authImages } from "@/features/auth/assets";
+import { useResponsive } from "@/lib/responsive";
 import { colors, radii, spacing, typography } from "@/theme";
 
 const PROVIDER_NAMES: Record<string, string> = { google: "Google", apple: "Apple" };
@@ -26,6 +27,7 @@ export function HomePlaceholderScreen() {
   const { signOut } = useClerk();
   const [signingOut, setSigningOut] = useState(false);
   const [failed, setFailed] = useState(false);
+  const { contentWidth } = useResponsive();
 
   const email = user?.primaryEmailAddress?.emailAddress ?? "";
   const name = user?.fullName?.trim() || "";
@@ -52,6 +54,9 @@ export function HomePlaceholderScreen() {
       <ScrollView
         contentContainerStyle={{
           flexGrow: 1,
+          // Centered column: full width on phones, capped on foldables/iPad/web.
+          width: contentWidth,
+          alignSelf: "center",
           paddingHorizontal: spacing.screenX,
           paddingTop: spacing.lg,
           paddingBottom: spacing.md,

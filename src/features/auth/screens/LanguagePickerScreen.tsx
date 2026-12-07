@@ -5,9 +5,10 @@ import { StatusBar } from "expo-status-bar";
 import { ArrowRight } from "lucide-react-native";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useResponsive } from "@/lib/responsive";
 import { type AppLanguage, useLanguageStore } from "@/stores/language";
 import { fontFamily, gradients } from "@/theme";
 
@@ -15,15 +16,15 @@ import { authImages } from "../assets";
 import { PhFlagIcon, UsFlagIcon } from "../components/FlagIcons";
 import { LanguageOption } from "../components/LanguageOption";
 import { SplashWaves } from "../components/SplashWaves";
+import { fitSky, STATUS_BAR_SKY } from "../sky";
 
-/** splash-top.png is 1179×1939; its white curve starts ~85% of the way down. */
-const SKY_RATIO = 1179 / 1939;
+/** In splash-top.png the white curve starts ~85% of the way down. */
 const SKY_WHITE_AT = 0.85;
-const STATUS_BAR_SKY = "#83C8FD";
 
 /*
  * Measurements taken from design/Language-picker.png, scaled to a 393pt-wide
  * phone (mockup screen ≈ 290px wide → ×1.355). Y values are from the safe-area top.
+ * The header values shrink with `scale` on short/narrow phones (iPhone SE).
  */
 const LOGO_TOP = 10;
 const LOGO_SIZE = 150;
@@ -53,7 +54,7 @@ const CONTINUE_BLUE_PRESSED = gradients.button[1];
 export function LanguagePickerScreen() {
   const { t, i18n } = useTranslation();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { width, contentWidth, ms } = useResponsive();
   const setLanguage = useLanguageStore((s) => s.setLanguage);
   const { isLoaded, isSignedIn } = useAuth();
 
@@ -74,8 +75,13 @@ export function LanguagePickerScreen() {
     router.replace(isLoaded && isSignedIn ? "/home" : "/welcome");
   };
 
-  const skyHeight = width / SKY_RATIO;
-  const skyTop = insets.top + HEADER_HEIGHT - skyHeight * SKY_WHITE_AT;
+  const headerHeight = ms(HEADER_HEIGHT);
+  const logoSize = ms(LOGO_SIZE);
+  // The photo's white curve meets the top of the panel. On wide screens the top of
+  // the sky is cropped instead of letting the picture grow taller than the header.
+  const panelTop = insets.top + headerHeight;
+  const sky = fitSky(width, SKY_WHITE_AT, panelTop);
+  const skyTop = panelTop - sky.curveY;
 
   return (
     <View style={{ flex: 1, backgroundColor: "#FFFFFF" }}>
@@ -100,22 +106,24 @@ export function LanguagePickerScreen() {
         ) : null}
         <Image
           source={authImages.splashTop}
-          style={{ position: "absolute", top: skyTop, left: 0, width, height: skyHeight }}
+          style={{ position: "absolute", top: skyTop, left: 0, width, height: sky.height }}
           contentFit="cover"
+          contentPosition="bottom"
           accessible={false}
         />
 
         {/* Header: seal, app name, tagline */}
         <View
           style={{
-            height: insets.top + HEADER_HEIGHT,
-            paddingTop: insets.top + LOGO_TOP,
+            height: panelTop,
+            paddingTop: insets.top + ms(LOGO_TOP),
+            paddingHorizontal: SIDE_MARGIN,
             alignItems: "center",
           }}
         >
           <Image
             source={authImages.logo}
-            style={{ width: LOGO_SIZE, height: LOGO_SIZE }}
+            style={{ width: logoSize, height: logoSize }}
             contentFit="contain"
             accessibilityLabel={t("splash.logoLabel")}
           />
@@ -130,7 +138,9 @@ export function LanguagePickerScreen() {
         {/* Choose Language panel */}
         <View
           style={{
-            paddingTop: PANEL_TOP_OFFSET,
+            width: contentWidth,
+            alignSelf: "center",
+            paddingTop: ms(PANEL_TOP_OFFSET),
             paddingHorizontal: SIDE_MARGIN,
             paddingBottom: 8,
           }}
@@ -144,7 +154,7 @@ export function LanguagePickerScreen() {
 
           <View
             accessibilityRole="radiogroup"
-            style={{ gap: OPTION_GAP, marginTop: HEADING_TO_OPTIONS }}
+            style={{ gap: OPTION_GAP, marginTop: ms(HEADING_TO_OPTIONS) }}
           >
             <LanguageOption
               label={t("language.english")}
@@ -168,6 +178,8 @@ export function LanguagePickerScreen() {
         <SplashWaves width={width} height={WAVES_HEIGHT + insets.bottom} />
         <View
           style={{
+            width: contentWidth,
+            alignSelf: "center",
             paddingTop: OPTIONS_TO_CONTINUE - 8,
             paddingHorizontal: SIDE_MARGIN + CONTINUE_INSET,
             paddingBottom: WAVES_HEIGHT - 18 + insets.bottom,

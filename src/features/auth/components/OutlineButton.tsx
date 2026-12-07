@@ -1,7 +1,10 @@
 import type { ReactNode } from "react";
-import { ActivityIndicator, Pressable, Text, useWindowDimensions, View } from "react-native";
+import { ActivityIndicator, Pressable, Text, View } from "react-native";
 
+import { useResponsive } from "@/lib/responsive";
 import { colors, fontFamily } from "@/theme";
+
+import { AUTH_GUTTER } from "./AuthScreen";
 
 type Props = {
   label: string;
@@ -15,8 +18,10 @@ type Props = {
 /** Brand logos are rendered at this height; the loading spinner takes the same box. */
 export const OUTLINE_BUTTON_ICON_SIZE = 26;
 
-/** Button width as a share of the screen width. */
+/** Button width as a share of the content column width. */
 const WIDTH_RATIO = 2 / 3;
+/** Narrowest the button gets, so "Continue with Google" still fits on small phones. */
+const MIN_WIDTH = 260;
 /** Same space between the outline and the content on all four sides. */
 const INSET = 16;
 const GAP = 10;
@@ -24,7 +29,8 @@ const GAP = 10;
 /**
  * White rounded button with a leading brand icon (Google / Apple).
  *
- * - Width: 2/3 of the screen, centered (equal space left and right of the button).
+ * - Width: 2/3 of the content column (at least MIN_WIDTH, never wider than the
+ *   column), centered (equal space left and right of the button).
  * - Inside: [logo][gap][label] is one tight group, centered horizontally and
  *   vertically, with at least INSET between the outline and the content on every side.
  * - The label stays on one line (it shrinks slightly on very narrow screens) so the
@@ -32,8 +38,10 @@ const GAP = 10;
  */
 export function OutlineButton({ label, icon, onPress, disabled = false, loading = false }: Props) {
   const inactive = disabled || loading;
-  const { width: screenWidth } = useWindowDimensions();
-  const buttonWidth = Math.round(screenWidth * WIDTH_RATIO);
+  const { contentWidth } = useResponsive();
+  const buttonWidth = Math.round(
+    Math.min(contentWidth - 2 * AUTH_GUTTER, Math.max(contentWidth * WIDTH_RATIO, MIN_WIDTH)),
+  );
 
   return (
     <View
