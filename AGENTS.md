@@ -26,7 +26,7 @@ Propose any change and let the user decide. Use exactly these packages:
 | Styling | NativeWind 4 + Tailwind 3 | Fall back to a StyleSheet token system only if the Sprint 0 spike fails. |
 | Client data | TanStack Query (server state), Zustand (UI state), React Hook Form + Zod (forms) | |
 | i18n / icons | i18next (EN + FIL); lucide-react-native for in-screen icons | Tab bar icons use SF Symbols / Material Symbols. |
-| Auth | **Clerk**: `@clerk/expo` (app), `@clerk/express` (API) | Not the old `@clerk/clerk-expo`. Sign-in is an **email code**. Phone OTP is deferred because Clerk's free plan has no SMS. |
+| Auth | **Clerk**: `@clerk/expo` (app), `@clerk/express` (API) | Not the old `@clerk/clerk-expo`. Sign-in is **email + password** (the email is confirmed with a 6-digit code at sign-up; Forgot Password uses an emailed code), plus Google and Apple. The mobile number is profile data, not a login: phone OTP is deferred because Clerk's free plan has no SMS. |
 | API | Node + **Express 5**, REST under `/v1` | Zod validation, Helmet, CORS, Upstash Redis rate limits. |
 | Database | **PostgreSQL on Neon** | Use the pooled connection string for the API and the direct one for migrations. |
 | ORM | **Drizzle ORM + Drizzle Kit** | Schema, migrations and seed live in `packages/db`. |

@@ -1,43 +1,58 @@
+import { signUpFormSchema, splitFullName, type SignUpFormData, type SignUpFormInput } from "@abucaynon/shared";
 import { useSignUp } from "@clerk/expo";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { router } from "expo-router";
-import { Mail } from "lucide-react-native";
-import { useState } from "react";
+import { Lock, Mail, Phone, User } from "lucide-react-native";
+import { useRef, useState, type ComponentProps, type ComponentRef } from "react";
+import { Controller, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
-import { Text, View } from "react-native";
+import { Text, TextInput, View } from "react-native";
 
+import { useSessionPrefs } from "@/stores/session";
+
+import { clerkErrorKey } from "../clerk";
 import { AuthScreen } from "../components/AuthScreen";
 import { AuthTextField } from "../components/AuthTextField";
-import { AppleIcon, GoogleIcon } from "../components/BrandIcons";
-import { OUTLINE_BUTTON_ICON_SIZE, OutlineButton } from "../components/OutlineButton";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { TextLink } from "../components/TextLink";
-import { clerkErrorKey, EMAIL_RE, isClerkCode } from "../clerk";
-import { useSocialSignIn } from "../hooks/useSocialSignIn";
+
+type Field = keyof SignUpFormInput;
+const ORDER: Field[] = ["fullName", "email", "mobile", "password", "confirmPassword"];
+type FieldProps = Omit<ComponentProps<typeof AuthTextField>, "value" | "onChangeText" | "onBlur" | "error" | "ref">;
 
 /**
- * Create an account with just an email address and a 6-digit code. Names,
- * purok and contact details are collected after the privacy consent step.
+ * Create an Account: name, email, mobile and password (Clerk `signUp.password`),
+ * then a 6-digit code to the email. The mobile number is not a Clerk login: it is
+ * kept in Clerk's unsafe metadata only to prefill the Complete Profile form.
  */
 export function SignUpScreen() {
   const { t } = useTranslation();
   const { signUp, fetchStatus } = useSignUp();
-  const { signInWith, pending, failed } = useSocialSignIn();
-  const [email, setEmail] = useState("");
+  const setRememberMe = useSessionPrefs((s) => s.setRememberMe);
   const [errorKey, setErrorKey] = useState<string | null>(null);
-  const [exists, setExists] = useState(false);
-  const sending = fetchStatus === "fetching";
+  const refs = useRef<Partial<Record<Field, ComponentRef<typeof TextInput> | null>>>({});
+  const busy = fetchStatus === "fetching";
 
-  const sendCode = async () => {
-    const emailAddress = email.trim();
-    setExists(false);
-    if (!EMAIL_RE.test(emailAddress)) {
-      setErrorKey("authErrors.invalidEmail");
-      return;
-    }
+  const { control, handleSubmit, formState } = useForm<SignUpFormInput, unknown, SignUpFormData>({
+    resolver: zodResolver(signUpFormSchema),
+    defaultValues: { fullName: "", email: "", mobile: "", password: "", confirmPassword: "" },
+  });
+  const fieldError = (name: Field) => {
+    const message = formState.errors[name]?.message;
+    return message ? t(message, { defaultValue: t("validation.invalid") }) : undefined;
+  };
+
+  const onSubmit = handleSubmit(async ({ fullName, email, mobile, password }) => {
     setErrorKey(null);
-    const created = await signUp.create({ emailAddress });
+    const { firstName, lastName } = splitFullName(fullName);
+    const created = await signUp.password({
+      emailAddress: email,
+      password,
+      firstName,
+      lastName: lastName || undefined,
+      unsafeMetadata: { mobile },
+    });
     if (created.error) {
-      setExists(isClerkCode(created.error, "form_identifier_exists"));
       setErrorKey(clerkErrorKey(created.error));
       return;
     }
@@ -46,40 +61,101 @@ export function SignUpScreen() {
       setErrorKey(clerkErrorKey(sent.error));
       return;
     }
-    router.push({ pathname: "/verify", params: { mode: "sign-up", email: emailAddress } });
+    setRememberMe(true);
+    router.push({ pathname: "/verify", params: { mode: "sign-up", email } });
+  });
+
+  const next = (name: Field) => {
+    const following = ORDER[ORDER.indexOf(name) + 1];
+    if (following) refs.current[following]?.focus();
+    else void onSubmit();
   };
+
+  const renderField = (name: Field, props: FieldProps) => (
+    <Controller
+      control={control}
+      name={name}
+      render={({ field }) => (
+        <AuthTextField
+          ref={(el) => {
+            refs.current[name] = el;
+          }}
+          className="mt-[12px]"
+          value={field.value}
+          onChangeText={(v) => {
+            field.onChange(v);
+            setErrorKey(null);
+          }}
+          onBlur={field.onBlur}
+          error={fieldError(name)}
+          returnKeyType={name === "confirmPassword" ? "go" : "next"}
+          submitBehavior={name === "confirmPassword" ? "blurAndSubmit" : "submit"}
+          onSubmitEditing={() => next(name)}
+          {...props}
+        />
+      )}
+    />
+  );
 
   return (
     <AuthScreen showBack>
       <View className="items-center">
         <Text
           accessibilityRole="header"
-          className="mt-[22px] text-center font-poppins-extrabold text-[30px] leading-[40px] text-navy"
+          className="mt-[14px] text-center font-poppins-extrabold text-[30px] leading-[40px] text-navy"
         >
           {t("signUp.title")}
         </Text>
-        <Text className="mt-[15px] text-center font-inter-semibold text-[19px] leading-[29px] text-navy-soft">
+        <Text className="mt-[10px] text-center font-inter-semibold text-[18px] leading-[27px] text-navy-soft">
           {t("signUp.subtitle")}
         </Text>
       </View>
 
-      <AuthTextField
-        className="mt-[28px]"
-        icon={Mail}
-        label={t("common.emailAddress")}
-        keyboardType="email-address"
-        autoCapitalize="none"
-        autoComplete="email"
-        textContentType="emailAddress"
-        value={email}
-        onChangeText={(v) => {
-          setEmail(v);
-          setErrorKey(null);
-        }}
-        returnKeyType="send"
-        onSubmitEditing={() => void sendCode()}
-      />
-      <Text className="mt-[8px] font-inter text-[16px] leading-[22px] text-navy-soft">{t("signUp.codeHint")}</Text>
+      <View className="mt-[12px]">
+        {renderField("fullName", {
+          icon: User,
+          label: t("signUp.fullName"),
+          autoCapitalize: "words",
+          autoComplete: "name",
+          textContentType: "name",
+        })}
+        {renderField("email", {
+          icon: Mail,
+          label: t("common.emailAddress"),
+          keyboardType: "email-address",
+          autoCapitalize: "none",
+          autoComplete: "email",
+          textContentType: "emailAddress",
+        })}
+        {renderField("mobile", {
+          icon: Phone,
+          label: t("signUp.mobile"),
+          keyboardType: "phone-pad",
+          autoComplete: "tel",
+          textContentType: "telephoneNumber",
+        })}
+        {renderField("password", {
+          icon: Lock,
+          iconSize: 30,
+          secure: true,
+          label: t("signUp.createPassword"),
+          autoCapitalize: "none",
+          autoComplete: "new-password",
+          textContentType: "newPassword",
+        })}
+        {renderField("confirmPassword", {
+          icon: Lock,
+          iconSize: 30,
+          secure: true,
+          label: t("signUp.confirmPassword"),
+          autoCapitalize: "none",
+          autoComplete: "new-password",
+          textContentType: "newPassword",
+        })}
+      </View>
+      <Text className="ml-[6px] mt-[6px] font-inter text-[16px] leading-[22px] text-navy-soft">
+        {t("signUp.passwordHint")}
+      </Text>
 
       {errorKey ? (
         <Text
@@ -90,46 +166,18 @@ export function SignUpScreen() {
           {t(errorKey)}
         </Text>
       ) : null}
-      {exists ? (
+      {errorKey === "authErrors.accountExists" ? (
         <TextLink label={t("signUp.logInInstead")} className="py-3 text-[18px]" onPress={() => router.replace("/sign-in")} />
       ) : null}
 
-      <PrimaryButton
-        className="mt-[20px]"
-        height={67}
-        label={t("signUp.submit")}
-        loading={sending}
-        onPress={() => void sendCode()}
-      />
+      <PrimaryButton className="mt-[16px]" height={64} label={t("signUp.submit")} loading={busy} onPress={() => void onSubmit()} />
 
-      <Text className="mt-[10px] text-center font-inter-medium text-[20px] leading-[26px] text-ink">{t("common.or")}</Text>
-      <View className="mt-[8px] gap-[11px]">
-        <OutlineButton
-          label={t("signIn.google")}
-          icon={<GoogleIcon size={OUTLINE_BUTTON_ICON_SIZE} />}
-          loading={pending === "google"}
-          disabled={pending !== null}
-          onPress={() => void signInWith("google")}
-        />
-        <OutlineButton
-          label={t("signIn.apple")}
-          icon={<AppleIcon size={OUTLINE_BUTTON_ICON_SIZE} />}
-          loading={pending === "apple"}
-          disabled={pending !== null}
-          onPress={() => void signInWith("apple")}
-        />
-      </View>
-      {failed ? (
-        <Text
-          accessibilityRole="alert"
-          className="mt-[10px] text-center font-inter-semibold text-[17px] leading-[24px] text-error"
-        >
-          {t("signIn.socialError")}
-        </Text>
-      ) : null}
-
-      <Text className="mb-4 mt-[20px] text-center font-inter-medium text-[17px] leading-[26px] text-ink">
-        {t("signUp.consentNote")}
+      <Text className="mb-4 mt-[16px] text-center font-inter-medium text-[17px] leading-[26px] text-ink">
+        {t("signUp.agreePrefix")}
+        <TextLink label={t("signUp.terms")} onPress={() => router.push("/terms")} />
+        {t("signUp.agreeAnd")}
+        <TextLink label={t("signUp.privacy")} onPress={() => router.push("/privacy-policy")} />
+        {t("signUp.agreeSuffix")}
       </Text>
 
       {/* Mount point for Clerk bot protection on sign-up. */}

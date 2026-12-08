@@ -62,8 +62,10 @@ const fil: Translation = {
   },
   signIn: {
     title: "Mag-log In",
-    codeHint: "Padadalhan ka namin ng 6-digit na code sa email. Hindi kailangan ng password.",
-    sendCode: "Ipadala ang Code",
+    submit: "Mag-log In",
+    rememberMe: "Tandaan ako",
+    forgotPassword: "Nakalimutan ang Password?",
+    resetNow: "Gumawa ng bagong password",
     signUpInstead: "Gumawa na lang ng account",
     google: "Magpatuloy gamit ang Google",
     apple: "Magpatuloy gamit ang Apple",
@@ -74,13 +76,22 @@ const fil: Translation = {
   signUp: {
     title: "Gumawa ng Account",
     subtitle: "Mag-sign up para ma-access ang mga\nserbisyo at balita ng barangay.",
-    codeHint: "Padadalhan ka namin ng 6-digit na code sa email para makumpirmang ikaw ito.",
+    fullName: "Buong Pangalan",
+    mobile: "Mobile Number",
+    createPassword: "Gumawa ng Password",
+    confirmPassword: "Kumpirmahin ang Password",
+    passwordHint: "Gumamit ng hindi bababa sa 8 character. Madaling tandaan ang maikling pangungusap.",
     submit: "Mag-sign Up",
     logInInstead: "Mag-log in na lang",
-    consentNote: "Susunod, babasahin at sasang-ayunan mo ang Data Privacy Consent bago namin hingin ang iyong mga detalye.",
+    agreePrefix: "Sa pag-sign up, sumasang-ayon ka sa ",
+    terms: "Mga Tuntunin ng Serbisyo",
+    agreeAnd: " at ",
+    privacy: "Patakaran sa Privacy",
+    agreeSuffix: ".",
   },
   verify: {
-    title: "I-verify ang Iyong Email",
+    title: "I-verify ang Iyong Account",
+    titleReset: "Ilagay ang Reset Code",
     sentTo: "Nagpadala kami ng 6-digit na code sa",
     codeLabel: "Digit {{n}} ng 6 ng verification code",
     noCode: "Hindi natanggap ang code?",
@@ -101,7 +112,54 @@ const fil: Translation = {
     tooManyTries: "Masyadong maraming subok. Maghintay ng ilang minuto at subukang muli.",
     useSocial: "Gumagamit ang account na ito ng Google o Apple. Pakigamit ang button na iyon para mag-log in.",
     signUpIncomplete: "Hindi namin natapos ang paggawa ng iyong account. Humingi ng tulong sa barangay hall.",
+    wrongPassword: "Mali ang email o password. Pakisubukang muli.",
+    passwordPwned: "Nakita ang password na ito sa isang data leak kaya hindi ito magagamit. Gumawa ng bagong password.",
+    passwordTooShort: "Masyadong maikli ang password. Gumamit ng mas mahaba.",
+    passwordWeak: "Masyadong madaling hulaan ang password. Pumili ng mas matibay.",
     generic: "May nangyaring mali. Pakisuri ang iyong koneksyon at subukang muli.",
+  },
+
+  forgot: {
+    title: "Nakalimutan ang Password?",
+    body: "Ilagay ang iyong email address at padadalhan ka namin ng 6-digit na code para ma-reset ang password.",
+    submit: "Ipadala ang Reset Code",
+    backToLogIn: "Bumalik sa Log In",
+    illustrationLabel: "Kandado na may arrow ng pag-reset",
+  },
+
+  resetPassword: {
+    title: "Gumawa ng Bagong Password",
+    body: "Pumili ng bagong password para sa iyong account. Mala-log in ka pagkatapos mag-save.",
+    newPassword: "Bagong Password",
+    submit: "I-save ang Bagong Password",
+    expired: "Hindi na magagamit ang iyong reset code.",
+    startOver: "Magpadala ng bagong reset code",
+  },
+
+  terms: {
+    intro: "Ang mga tuntuning ito ay para sa paggamit ng My Abucaynon, ang opisyal na app ng Barangay 91 Abucay, Tacloban City. Draft: hinihintay pa ang pag-apruba ng barangay.",
+    sections: {
+      use: {
+        title: "Paggamit ng app",
+        body: "Sa app, makakahiling ang mga residente ng dokumento ng barangay, makakapag-ulat ng problema, makakapag-book ng court o kagamitan, at makakatanggap ng mga anunsyo. Libre itong gamitin.",
+      },
+      account: {
+        title: "Ang iyong account",
+        body: "Magbigay ng totoong impormasyon at huwag ipagsabi ang iyong password. May mga serbisyong kailangan munang i-verify ang iyong paninirahan sa barangay hall.",
+      },
+      conduct: {
+        title: "Tamang paggamit",
+        body: "Huwag magpadala ng maling ulat, pekeng hiling o nakakasakit na nilalaman. Maaaring itago ng barangay ang mga post o limitahan ang mga account na lalabag dito.",
+      },
+      services: {
+        title: "Mga serbisyo ng barangay",
+        body: "Ang mga hiling at booking ay inaaprubahan ng mga kawani ng barangay ayon sa mga patakaran. Ang mga dokumento ay kinukuha sa hall sa oras ng opisina.",
+      },
+      changes: {
+        title: "Mga pagbabago",
+        body: "Maaari naming baguhin ang mga tuntuning ito. Sasabihan ka namin sa app kapag may pagbabago.",
+      },
+    },
   },
   tabs: {
     home: "Home",
@@ -341,6 +399,9 @@ const fil: Translation = {
     phone: "Maglagay ng mobile number gaya ng 09171234567.",
     consentRequired: "Pakisang-ayunan ang Data Privacy Consent.",
     policyVersion: "Na-update ang privacy policy. Pakibasa itong muli.",
+    email: "Maglagay ng tamang email address, gaya ng juan@email.com.",
+    passwordShort: "Gumamit ng hindi bababa sa 8 character.",
+    passwordMismatch: "Hindi magkatugma ang mga password.",
     invalid: "Pakisuri ang field na ito.",
   },
   errors: {

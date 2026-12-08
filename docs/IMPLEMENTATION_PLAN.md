@@ -143,7 +143,7 @@ Builds on [SPEC.md](./SPEC.md). Sprint 0 is planned file by file. Later sprints 
 - **Clerk webhook** `user.deleted`: scrub PII, set `deleted_at`, revoke device tokens. Verified with svix.
 
 **Mobile**
-- Clerk email-code sign-in and sign-up with custom screens (larger text than Clerk's built-ins).
+- Clerk email + password sign-in and sign-up with custom screens (larger text than Clerk's built-ins): sign-up verifies the email with a 6-digit code, Forgot Password resets with an emailed code, "Remember me" signs out at the next launch when unticked, and a new-device check (client trust) uses an email code. Google and Apple sign-in sit on Log In.
 - Route guard with Expo Router protected routes, which picks the screen from `/me`:
   - not signed in → onboarding
   - consent required → consent screen

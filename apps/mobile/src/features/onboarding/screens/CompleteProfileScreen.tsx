@@ -1,8 +1,9 @@
+import { useUser } from "@clerk/expo";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { SUFFIXES, profileInputSchema, type ProfileData, type ProfileInput } from "@abucaynon/shared";
 import { router } from "expo-router";
 import { IdCard } from "lucide-react-native";
-import { useRef, useState, type ComponentRef } from "react";
+import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { Text, TextInput, View } from "react-native";
@@ -33,7 +34,8 @@ export function CompleteProfileScreen() {
   const [date, setDate] = useState({ y: "", m: "", d: "" });
   const lastNameRef = useRef<ComponentRef<typeof TextInput>>(null);
 
-  const { control, handleSubmit, setValue, setError, formState } = useForm<ProfileInput, unknown, ProfileData>({
+  const { user } = useUser();
+  const { control, handleSubmit, setValue, setError, getValues, formState } = useForm<ProfileInput, unknown, ProfileData>({
     resolver: zodResolver(profileInputSchema),
     defaultValues: {
       firstName: "",
@@ -44,6 +46,21 @@ export function CompleteProfileScreen() {
       phone: "",
     },
   });
+  // Prefill what the resident already gave at sign-up (or Google/Apple sent),
+  // without overwriting anything they have typed.
+  useEffect(() => {
+    if (!user) return;
+    const mobile = user.unsafeMetadata?.mobile;
+    const prefill: Partial<Record<"firstName" | "lastName" | "phone", string>> = {
+      firstName: user.firstName ?? "",
+      lastName: user.lastName ?? "",
+      phone: typeof mobile === "string" ? mobile : "",
+    };
+    for (const [key, value] of Object.entries(prefill) as ["firstName" | "lastName" | "phone", string][]) {
+      if (value && !getValues(key)) setValue(key, value);
+    }
+  }, [user, getValues, setValue]);
+
   const err = (name: keyof ProfileInput) => {
     const message = formState.errors[name]?.message;
     return message ? t(message, { defaultValue: t("validation.invalid") }) : undefined;

@@ -8,6 +8,8 @@ import * as WebBrowser from "expo-web-browser";
 import { useCallback, useEffect, useState } from "react";
 import { Platform } from "react-native";
 
+import { useSessionPrefs } from "@/stores/session";
+
 /** Matches `expo.scheme` in app.json. Native SSO redirects need an explicit scheme. */
 const APP_SCHEME = "myabucaynonapp";
 const SIGNED_IN_HOME: Href = "/home";
@@ -100,6 +102,8 @@ export function useSocialSignIn() {
       if (pending) return;
       setPending(provider);
       setFailed(false);
+      // Google/Apple have no "Remember me" box: keep the resident signed in.
+      useSessionPrefs.getState().setRememberMe(true);
       try {
         const { createdSessionId, setActive, signUp } = await runFlow(provider);
 

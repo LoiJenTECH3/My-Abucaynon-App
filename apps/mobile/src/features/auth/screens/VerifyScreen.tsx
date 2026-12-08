@@ -17,13 +17,17 @@ const CODE_LENGTH = 6;
 const RESEND_SECONDS = 30;
 const EMPTY = Array.from({ length: CODE_LENGTH }, () => "");
 
+export type VerifyMode = "sign-up" | "mfa" | "reset";
+
 /**
- * Enter the 6-digit email code. `mode` says whether the code was sent by
- * Log In (signIn.emailCode) or Sign Up (signUp.verifications).
+ * Enter the 6-digit email code. `mode` says which flow sent it:
+ * - sign-up: confirm the new account's email (signUp.verifications)
+ * - mfa: Log In from a new device / email 2FA (signIn.mfa)
+ * - reset: Forgot Password (signIn.resetPasswordEmailCode), then a new password
  */
 export function VerifyScreen() {
   const { t } = useTranslation();
-  const { email = "", mode = "sign-in" } = useLocalSearchParams<{ email?: string; mode?: "sign-in" | "sign-up" }>();
+  const { email = "", mode = "sign-up" } = useLocalSearchParams<{ email?: string; mode?: VerifyMode }>();
   const { signIn, fetchStatus: signInStatus } = useSignIn();
   const { signUp, fetchStatus: signUpStatus } = useSignUp();
   const busy = (mode === "sign-up" ? signUpStatus : signInStatus) === "fetching";
@@ -57,7 +61,14 @@ export function VerifyScreen() {
       }
       return;
     }
-    const { error } = await signIn.emailCode.verifyCode({ code });
+    if (mode === "reset") {
+      const { error } = await signIn.resetPasswordEmailCode.verifyCode({ code });
+      if (error) return setErrorKey(clerkErrorKey(error));
+      if (signIn.status === "needs_new_password") router.replace("/reset-password");
+      else setErrorKey("authErrors.generic");
+      return;
+    }
+    const { error } = await signIn.mfa.verifyEmailCode({ code });
     if (error) return setErrorKey(clerkErrorKey(error));
     if (signIn.status === "complete") await signIn.finalize({ navigate: navigateAfterAuth });
     else setErrorKey("authErrors.generic");
@@ -84,7 +95,11 @@ export function VerifyScreen() {
   const resend = async () => {
     setErrorKey(null);
     const { error } =
-      mode === "sign-up" ? await signUp.verifications.sendEmailCode() : await signIn.emailCode.sendCode();
+      mode === "sign-up"
+        ? await signUp.verifications.sendEmailCode()
+        : mode === "reset"
+          ? await signIn.resetPasswordEmailCode.sendCode()
+          : await signIn.mfa.sendEmailCode();
     if (error) return setErrorKey(clerkErrorKey(error));
     setDigits(EMPTY);
     setResent(true);
@@ -96,7 +111,7 @@ export function VerifyScreen() {
     <AuthScreen showBack>
       <View className="items-center">
         <Image
-          source={authImages.verify}
+          source={mode === "reset" ? authImages.forgot : authImages.verify}
           style={{ width: 190, height: 190, marginTop: -5 }}
           contentFit="contain"
           accessibilityLabel={t("verify.illustrationLabel")}
@@ -105,7 +120,7 @@ export function VerifyScreen() {
           accessibilityRole="header"
           className="mt-[10px] text-center font-poppins-extrabold text-[30px] leading-[40px] text-navy"
         >
-          {t("verify.title")}
+          {t(mode === "reset" ? "verify.titleReset" : "verify.title")}
         </Text>
         <Text className="mt-[18px] text-center font-inter-medium text-[20px] leading-[31px] text-ink">
           {t("verify.sentTo")}

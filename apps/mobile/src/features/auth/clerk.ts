@@ -9,6 +9,17 @@ export function clerkErrorKey(error: unknown): string {
   switch (code) {
     case "form_identifier_not_found":
       return "authErrors.noAccount";
+    case "form_password_incorrect":
+      return "authErrors.wrongPassword";
+    case "form_password_pwned":
+      return "authErrors.passwordPwned";
+    case "form_password_length_too_short":
+      return "authErrors.passwordTooShort";
+    case "form_password_not_strong_enough":
+    case "form_password_validation_failed":
+      return "authErrors.passwordWeak";
+    case "form_password_size_in_bytes_exceeded":
+      return "validation.tooLong";
     case "form_identifier_exists":
       return "authErrors.accountExists";
     case "form_param_format_invalid":
@@ -22,15 +33,13 @@ export function clerkErrorKey(error: unknown): string {
     case "too_many_requests":
       return "authErrors.tooManyTries";
     case "strategy_for_user_invalid":
+    case "form_password_not_set":
       return "authErrors.useSocial";
     default:
       return "authErrors.generic";
   }
 }
 
-export function isClerkCode(error: unknown, code: string): boolean {
-  return (error as { errors?: { code?: string }[] } | null)?.errors?.[0]?.code === code;
-}
 
 /** Shared `finalize({ navigate })` handler: wait out session tasks, then go Home. */
 export const navigateAfterAuth = ({
@@ -48,5 +57,3 @@ export const navigateAfterAuth = ({
   if (url.startsWith("http") && Platform.OS === "web") window.location.href = url;
   else router.replace(url as Href);
 };
-
-export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

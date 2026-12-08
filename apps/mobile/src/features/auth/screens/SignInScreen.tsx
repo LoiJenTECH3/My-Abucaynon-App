@@ -1,103 +1,184 @@
+import { signInFormSchema, type SignInFormData, type SignInFormInput } from "@abucaynon/shared";
 import { useSignIn } from "@clerk/expo";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { Image } from "expo-image";
 import { router } from "expo-router";
-import { Mail } from "lucide-react-native";
-import { useState } from "react";
+import { Lock, Mail } from "lucide-react-native";
+import { useRef, useState, type ComponentRef } from "react";
+import { Controller, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
-import { Text, View } from "react-native";
+import { Text, TextInput, View } from "react-native";
+
+import { useSessionPrefs } from "@/stores/session";
 
 import { authImages } from "../assets";
+import { clerkErrorKey, navigateAfterAuth } from "../clerk";
+import { AuthCheckbox } from "../components/AuthCheckbox";
 import { AuthScreen } from "../components/AuthScreen";
 import { AuthTextField } from "../components/AuthTextField";
 import { AppleIcon, GoogleIcon } from "../components/BrandIcons";
 import { OUTLINE_BUTTON_ICON_SIZE, OutlineButton } from "../components/OutlineButton";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { TextLink } from "../components/TextLink";
-import { clerkErrorKey, EMAIL_RE, isClerkCode } from "../clerk";
 import { useSocialSignIn } from "../hooks/useSocialSignIn";
 
-/** Log In with an emailed 6-digit code (Clerk email_code). No passwords. */
+/** Log In with email + password (Clerk `signIn.password`), or Google / Apple. */
 export function SignInScreen() {
   const { t } = useTranslation();
   const { signInWith, pending, failed } = useSocialSignIn();
   const { signIn, fetchStatus } = useSignIn();
-  const [email, setEmail] = useState("");
+  const setRememberMe = useSessionPrefs((s) => s.setRememberMe);
   const [errorKey, setErrorKey] = useState<string | null>(null);
-  const [noAccount, setNoAccount] = useState(false);
-  const sending = fetchStatus === "fetching";
+  const passwordRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const busy = fetchStatus === "fetching";
 
-  const sendCode = async () => {
-    const emailAddress = email.trim();
-    setNoAccount(false);
-    if (!EMAIL_RE.test(emailAddress)) {
-      setErrorKey("authErrors.invalidEmail");
-      return;
-    }
+  const { control, handleSubmit, formState, getValues } = useForm<SignInFormInput, unknown, SignInFormData>({
+    resolver: zodResolver(signInFormSchema),
+    defaultValues: { email: "", password: "", rememberMe: true },
+  });
+  const fieldError = (name: "email" | "password") => {
+    const message = formState.errors[name]?.message;
+    return message ? t(message, { defaultValue: t("validation.invalid") }) : undefined;
+  };
+
+  const onSubmit = handleSubmit(async ({ email, password, rememberMe }) => {
     setErrorKey(null);
-    const { error } = await signIn.emailCode.sendCode({ emailAddress });
+    setRememberMe(rememberMe);
+    const { error } = await signIn.password({ emailAddress: email, password });
     if (error) {
-      setNoAccount(isClerkCode(error, "form_identifier_not_found"));
       setErrorKey(clerkErrorKey(error));
       return;
     }
-    router.push({ pathname: "/verify", params: { mode: "sign-in", email: emailAddress } });
-  };
+
+    if (signIn.status === "complete") {
+      await signIn.finalize({ navigate: navigateAfterAuth });
+      return;
+    }
+
+    // New device (client trust) or email 2FA: Clerk wants a code sent to the inbox.
+    if (signIn.status === "needs_client_trust" || signIn.status === "needs_second_factor") {
+      const hasEmailCode = signIn.supportedSecondFactors?.some((f) => f.strategy === "email_code");
+      if (hasEmailCode) {
+        const sent = await signIn.mfa.sendEmailCode();
+        if (sent.error) {
+          setErrorKey(clerkErrorKey(sent.error));
+          return;
+        }
+        router.push({ pathname: "/verify", params: { mode: "mfa", email } });
+        return;
+      }
+    }
+
+    if (__DEV__) console.warn("Sign-in not complete:", signIn.status);
+    setErrorKey("authErrors.generic");
+  });
+
+  const noAccount = errorKey === "authErrors.noAccount";
+  const mustReset = errorKey === "authErrors.passwordPwned";
 
   return (
     <AuthScreen
       footer={
-        <Text className="mt-[25px] text-center font-inter-medium text-[18.5px] leading-[26px] text-ink">
+        <Text className="mt-[22px] text-center font-inter-medium text-[18.5px] leading-[26px] text-ink">
           {t("signIn.noAccount")}
           {"   "}
-          <TextLink
-            label={t("signIn.signUp")}
-            className="text-[20px]"
-            onPress={() => router.push("/sign-up")}
-          />
+          <TextLink label={t("signIn.signUp")} className="text-[20px]" onPress={() => router.push("/sign-up")} />
         </Text>
       }
     >
       <View className="items-center">
         <Image
           source={authImages.logo}
-          style={{ width: 128, height: 128, marginTop: 3 }}
+          style={{ width: 116, height: 116, marginTop: 3 }}
           contentFit="contain"
           accessibilityLabel={t("splash.logoLabel")}
         />
-        <Text className="mt-[4px] font-poppins-extrabold text-[26.5px] leading-[34px] text-navy">
+        <Text className="mt-[4px] font-poppins-extrabold text-[25px] leading-[33px] text-navy">
           {t("common.appName")}
         </Text>
         <Text
           accessibilityRole="header"
-          className="mt-[27px] font-poppins-extrabold text-[37px] leading-[48px] text-navy"
+          className="mt-[14px] font-poppins-extrabold text-[34px] leading-[44px] text-navy"
         >
           {t("signIn.title")}
         </Text>
       </View>
 
-      <AuthTextField
-        className="mt-[24px]"
-        icon={Mail}
-        label={t("common.emailAddress")}
-        keyboardType="email-address"
-        autoCapitalize="none"
-        autoComplete="email"
-        textContentType="emailAddress"
-        value={email}
-        onChangeText={(v) => {
-          setEmail(v);
-          setErrorKey(null);
-        }}
-        returnKeyType="send"
-        onSubmitEditing={() => void sendCode()}
+      <Controller
+        control={control}
+        name="email"
+        render={({ field }) => (
+          <AuthTextField
+            className="mt-[20px]"
+            icon={Mail}
+            label={t("common.emailAddress")}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoComplete="email"
+            textContentType="username"
+            value={field.value}
+            onChangeText={(v) => {
+              field.onChange(v);
+              setErrorKey(null);
+            }}
+            onBlur={field.onBlur}
+            error={fieldError("email")}
+            returnKeyType="next"
+            submitBehavior="submit"
+            onSubmitEditing={() => passwordRef.current?.focus()}
+          />
+        )}
       />
-      <Text className="mt-[8px] font-inter text-[16px] leading-[22px] text-navy-soft">{t("signIn.codeHint")}</Text>
+
+      <Controller
+        control={control}
+        name="password"
+        render={({ field }) => (
+          <AuthTextField
+            ref={passwordRef}
+            className="mt-[14px]"
+            icon={Lock}
+            iconSize={30}
+            secure
+            label={t("common.password")}
+            autoCapitalize="none"
+            autoComplete="current-password"
+            textContentType="password"
+            value={field.value}
+            onChangeText={(v) => {
+              field.onChange(v);
+              setErrorKey(null);
+            }}
+            onBlur={field.onBlur}
+            error={fieldError("password")}
+            returnKeyType="go"
+            onSubmitEditing={() => void onSubmit()}
+          />
+        )}
+      />
+
+      <View className="mt-[6px] flex-row items-center justify-between">
+        <Controller
+          control={control}
+          name="rememberMe"
+          render={({ field }) => (
+            <AuthCheckbox label={t("signIn.rememberMe")} checked={field.value} onChange={field.onChange} />
+          )}
+        />
+        <TextLink
+          label={t("signIn.forgotPassword")}
+          className="py-3 text-[17px]"
+          onPress={() =>
+            router.push({ pathname: "/forgot-password", params: { email: getValues("email").trim() } })
+          }
+        />
+      </View>
 
       {errorKey ? (
         <Text
           accessibilityRole="alert"
           accessibilityLiveRegion="polite"
-          className="mt-[8px] font-inter-semibold text-[17px] leading-[24px] text-error"
+          className="mt-[4px] font-inter-semibold text-[17px] leading-[24px] text-error"
         >
           {t(errorKey)}
         </Text>
@@ -105,32 +186,33 @@ export function SignInScreen() {
       {noAccount ? (
         <TextLink label={t("signIn.signUpInstead")} className="py-3 text-[18px]" onPress={() => router.push("/sign-up")} />
       ) : null}
+      {mustReset ? (
+        <TextLink
+          label={t("signIn.resetNow")}
+          className="py-3 text-[18px]"
+          onPress={() =>
+            router.push({ pathname: "/forgot-password", params: { email: getValues("email").trim() } })
+          }
+        />
+      ) : null}
 
-      <PrimaryButton
-        className="mt-[16px]"
-        height={67}
-        label={t("signIn.sendCode")}
-        loading={sending}
-        onPress={() => void sendCode()}
-      />
+      <PrimaryButton className="mt-[12px]" height={64} label={t("signIn.submit")} loading={busy} onPress={() => void onSubmit()} />
 
-      <Text className="mt-[8px] text-center font-inter-medium text-[20px] leading-[26px] text-ink">
-        {t("common.or")}
-      </Text>
+      <Text className="mt-[8px] text-center font-inter-medium text-[20px] leading-[26px] text-ink">{t("common.or")}</Text>
 
       <View className="mt-[8px] gap-[11px]">
         <OutlineButton
           label={t("signIn.google")}
           icon={<GoogleIcon size={OUTLINE_BUTTON_ICON_SIZE} />}
           loading={pending === "google"}
-          disabled={pending !== null}
+          disabled={pending !== null || busy}
           onPress={() => void signInWith("google")}
         />
         <OutlineButton
           label={t("signIn.apple")}
           icon={<AppleIcon size={OUTLINE_BUTTON_ICON_SIZE} />}
           loading={pending === "apple"}
-          disabled={pending !== null}
+          disabled={pending !== null || busy}
           onPress={() => void signInWith("apple")}
         />
       </View>

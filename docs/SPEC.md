@@ -211,7 +211,7 @@ packages/shared  Zod schemas (Zod 4), DTO types, permission keys, status enums +
 
   | Service                           | Responsibility                                                                                                                   |
   | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-  | Clerk                             | Identity only: email code sign-in, with Google optional                                                                          |
+  | Clerk                             | Identity only: email + password sign-in (email verified by code), Google and Apple                                               |
   | Neon Postgres                     | Source of truth, pooled connection                                                                                               |
   | Cloudflare R2                     | Photos and attachments via presigned PUT. Private bucket, signed GET for internal docs, public-read only for announcement images |
   | Upstash Redis                     | Rate limits                                                                                                                      |
@@ -242,7 +242,7 @@ packages/shared  Zod schemas (Zod 4), DTO types, permission keys, status enums +
 ## 6. Screen map
 
 ```
-(onboarding)  language → intro slides → sign-in/sign-up (email code) → consent → complete profile → pending-verification
+(onboarding)  language → intro slides → sign-in (email + password, Remember me, Forgot Password) / sign-up (name, email, mobile, password → email code) → consent → complete profile → pending-verification
 (resident) tabs: Home | Services | Notifications | Profile
   Home: 6 service tiles, pinned/urgent announcements, my active items
   services/requests: catalog → form → my requests → detail (timeline, ref no., QR)

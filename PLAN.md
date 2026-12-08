@@ -18,7 +18,7 @@ How to use: when an item is done (merged, CI green, QA-checked), change `- [ ]` 
 - [ ] Barangay: equipment inventory counts (chairs, tables, tents)
 - [ ] Barangay + adviser: privacy policy text, Data Protection Officer name, retention approval
 - [ ] Apple Developer account ($99/yr) and Expo account
-- [ ] Service accounts: Clerk (dev + prod), Neon, Cloudflare R2, Upstash, Sentry, Railway/Render
+- [x] Service accounts: Clerk (dev + prod), Neon, ImageKit, Inngest, Upstash, Sentry, Railway/Render (keys in `.env`, 2026-12-08)
 
 ---
 
@@ -30,7 +30,7 @@ How to use: when an item is done (merged, CI green, QA-checked), change `- [ ]` 
 - [x] Move the Expo app into `apps/mobile/` (git mv), remove npm lockfile and `reset-project` script (2026-12-08, not yet committed)
 - [x] Root `package.json` with pnpm + turbo scripts (`dev`, `build`, `lint`, `typecheck`, `test`) (2026-12-08, not yet committed)
 - [x] `pnpm-workspace.yaml`, `turbo.json`, `tsconfig.base.json` (strict) (2026-12-08, not yet committed)
-- [ ] Verify a single copy of react-native (`pnpm why react-native`) and the app boots from the monorepo
+- [ ] Verify a single copy of react-native (`pnpm why react-native`) and the app boots from the monorepo (single copy, 0.88.1, confirmed 2026-12-08; boot check left)
 
 ### Shared packages
 
@@ -52,7 +52,7 @@ How to use: when an item is done (merged, CI green, QA-checked), change `- [ ]` 
 
 - [x] Install core libraries with `npx expo install` (Clerk, TanStack Query, Zustand, RHF, i18next, Sentry, lucide) (2026-12-08, not yet committed)
 - [ ] NativeWind spike on iOS / Android / web (fallback: StyleSheet tokens, record ADR)
-- [ ] Update `app.json`: name, bundle IDs, `web.output` for staff SPA, `web.bundler: metro`
+- [ ] Update `app.json`: name, bundle IDs, `web.output` for staff SPA, `web.bundler: metro` (bundle IDs and `web.bundler` done; name is still `My_Abucaynon_App` and `web.output` is `server`)
 - [x] Root layout with providers (Query, i18n, Sentry) (2026-12-08, not yet committed)
 
 ### Delivery
@@ -63,23 +63,24 @@ How to use: when an item is done (merged, CI green, QA-checked), change `- [ ]` 
 - [x] `.env.example` for API and mobile; secrets in EAS / host only (2026-12-08, not yet committed)
 - [ ] Deploy API to staging with migrations on deploy
 - [ ] Sentry receiving errors from app and API
-- [ ] Root `CLAUDE.md` (stack, commands, conventions) + `docs/adr/0001-monorepo.md`
+- [ ] Root `CLAUDE.md` (stack, commands, conventions) + `docs/adr/0001-monorepo.md` (`CLAUDE.md` + `AGENTS.md` done; ADR not written)
 
 ---
 
 ## Sprint 1: Auth, consent, profile, permissions
 
-- [x] Clerk email-code sign-up / sign-in screens (custom, large text) (2026-12-08, not yet committed)
+- [x] Clerk sign-up / sign-in screens (custom, large text), matched to `design/Authentication-Flow.png`: email + password Log In with Remember me, Sign Up (name, email, mobile, password) + email code, Forgot Password (emailed code → new password), public Terms / Privacy pages (2026-12-08, not yet committed)
+- [x] Google + Apple sign-in on the `(auth)` Sign In and Sign Up screens: one shared `useSocialSignIn` hook, native sheets in dev builds, browser SSO fallback (2026-12-08, not yet committed)
 - [x] API auth chain: Clerk middleware → load user (lazy upsert) → permission check → verified check (2026-12-08, not yet committed)
 - [x] `GET /v1/me` (user, profile, role, permissions, verified, consentRequired) (2026-12-08, not yet committed)
 - [x] Data privacy consent screen + `POST /v1/me/consent` (versioned) (2026-12-08, not yet committed)
 - [x] Complete profile screen + `PUT /v1/me/profile` + `GET /v1/puroks` (2026-12-08, not yet committed)
 - [x] Route guard: onboarding → consent → profile → home (2026-12-08, not yet committed)
 - [x] Pending-verification banner + "Visit the hall to verify" screen (2026-12-08, not yet committed)
-- [ ] `useCan(permission)` hook; staff area hidden for non-staff
+- [ ] `useCan(permission)` hook; staff area hidden for non-staff (hook done in `features/me/api.ts`; `(staff)` area not built yet)
 - [x] Language picker on first launch (persisted)
 - [ ] Clerk `user.deleted` webhook (scrub PII, revoke tokens)
-- [ ] Tests: permission matrix, consent gate, webhook signature
+- [ ] Tests: permission matrix, consent gate, webhook signature (permission + consent-gate tests done; webhook test waits on the webhook)
 - [ ] QA checklist passed (iOS + Android)
 
 ## Sprint 2: Verification, audit, design system

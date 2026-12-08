@@ -24,6 +24,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 
 import { CrashScreen } from "@/components/errors/CrashScreen";
+import { useForgetSessionOnLaunch } from "@/features/auth/hooks/useForgetSessionOnLaunch";
 import { queryClient } from "@/lib/queryClient";
 import { initSentry, Sentry } from "@/lib/sentry";
 
@@ -37,8 +38,12 @@ if (!publishableKey) {
   throw new Error("Missing EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY. Add it to your .env file.");
 }
 
-/** Drops every cached query when the signed-in user changes, so no one sees the last user's data. */
-function ClearCacheOnUserChange() {
+/**
+ * Drops every cached query when the signed-in user changes, so no one sees the last
+ * user's data. Also applies "Remember me" (sign out at launch when it was off).
+ */
+function SessionEffects() {
+  useForgetSessionOnLaunch();
   const { userId } = useAuth();
   const previous = useRef(userId);
   useEffect(() => {
@@ -72,7 +77,7 @@ function RootLayout() {
   return (
     <ClerkProvider publishableKey={publishableKey} tokenCache={tokenCache}>
       <QueryClientProvider client={queryClient}>
-        <ClearCacheOnUserChange />
+        <SessionEffects />
         <Stack screenOptions={{ headerShown: false }} />
       </QueryClientProvider>
     </ClerkProvider>

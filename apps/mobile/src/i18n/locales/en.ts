@@ -60,8 +60,10 @@ const en = {
   },
   signIn: {
     title: "Log In",
-    codeHint: "We'll email you a 6-digit code. No password needed.",
-    sendCode: "Send Code",
+    submit: "Log In",
+    rememberMe: "Remember me",
+    forgotPassword: "Forgot Password?",
+    resetNow: "Set a new password",
     signUpInstead: "Create an account instead",
     google: "Continue with Google",
     apple: "Continue with Apple",
@@ -72,13 +74,22 @@ const en = {
   signUp: {
     title: "Create an Account",
     subtitle: "Sign up to access barangay\nservices and updates.",
-    codeHint: "We'll email you a 6-digit code to confirm it's you.",
+    fullName: "Full Name",
+    mobile: "Mobile Number",
+    createPassword: "Create Password",
+    confirmPassword: "Confirm Password",
+    passwordHint: "Use at least 8 characters. A short sentence is easy to remember.",
     submit: "Sign Up",
     logInInstead: "Log in instead",
-    consentNote: "Next, you'll read and accept the Data Privacy Consent before we ask for your details.",
+    agreePrefix: "By signing up, you agree to the ",
+    terms: "Terms of Service",
+    agreeAnd: " and ",
+    privacy: "Privacy Policy",
+    agreeSuffix: ".",
   },
   verify: {
-    title: "Verify Your Email",
+    title: "Verify Your Account",
+    titleReset: "Enter the Reset Code",
     sentTo: "We sent a 6-digit code to",
     codeLabel: "Verification code digit {{n}} of 6",
     noCode: "Didn't receive the code?",
@@ -99,7 +110,54 @@ const en = {
     tooManyTries: "Too many tries. Please wait a few minutes and try again.",
     useSocial: "This account uses Google or Apple. Please use that button to log in.",
     signUpIncomplete: "We couldn't finish creating your account. Please ask the barangay hall for help.",
+    wrongPassword: "The email or password is not correct. Please try again.",
+    passwordPwned: "This password was found in a data leak, so it can't be used. Please set a new password.",
+    passwordTooShort: "This password is too short. Please use a longer one.",
+    passwordWeak: "This password is too easy to guess. Please choose a stronger one.",
     generic: "Something went wrong. Please check your connection and try again.",
+  },
+
+  forgot: {
+    title: "Forgot Password?",
+    body: "Enter your email address and we'll send you a 6-digit code to reset your password.",
+    submit: "Send Reset Code",
+    backToLogIn: "Back to Log In",
+    illustrationLabel: "Padlock with a reset arrow",
+  },
+
+  resetPassword: {
+    title: "Create a New Password",
+    body: "Choose a new password for your account. You will be logged in after saving.",
+    newPassword: "New Password",
+    submit: "Save New Password",
+    expired: "Your reset code is no longer valid.",
+    startOver: "Send a new reset code",
+  },
+
+  terms: {
+    intro: "These terms apply when you use My Abucaynon, the official app of Barangay 91 Abucay, Tacloban City. Draft: subject to approval by the barangay.",
+    sections: {
+      use: {
+        title: "Using the app",
+        body: "The app lets residents request barangay documents, report problems, book the court or equipment, and get announcements. It is free to use.",
+      },
+      account: {
+        title: "Your account",
+        body: "Give true information and keep your password private. Some services need you to verify your residency in person at the barangay hall.",
+      },
+      conduct: {
+        title: "Fair use",
+        body: "Do not send false reports, fake requests or offensive content. The barangay may hide posts or limit accounts that break these rules.",
+      },
+      services: {
+        title: "Barangay services",
+        body: "Requests and bookings are approved by barangay staff according to barangay rules. Documents are released at the hall during office hours.",
+      },
+      changes: {
+        title: "Changes",
+        body: "We may update these terms. We will tell you in the app when they change.",
+      },
+    },
   },
   tabs: {
     home: "Home",
@@ -339,6 +397,9 @@ const en = {
     phone: "Enter a mobile number like 09171234567.",
     consentRequired: "Please agree to the Data Privacy Consent.",
     policyVersion: "The privacy policy was updated. Please read it again.",
+    email: "Please enter a valid email address, like juan@email.com.",
+    passwordShort: "Use at least 8 characters.",
+    passwordMismatch: "The passwords do not match.",
     invalid: "Please check this field.",
   },
   errors: {

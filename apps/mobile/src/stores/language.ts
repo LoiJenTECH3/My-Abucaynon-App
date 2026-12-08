@@ -1,9 +1,9 @@
-import * as SecureStore from "expo-secure-store";
-import { Platform } from "react-native";
 import { create } from "zustand";
-import { createJSONStorage, persist, type StateStorage } from "zustand/middleware";
+import { createJSONStorage, persist } from "zustand/middleware";
 
 import i18n from "@/i18n";
+
+import { deviceStorage } from "./deviceStorage";
 
 export type AppLanguage = "en" | "fil";
 
@@ -12,20 +12,6 @@ type LanguageState = {
   language: AppLanguage | null;
   setLanguage: (language: AppLanguage) => void;
 };
-
-/** SecureStore on iOS/Android; localStorage on web (SecureStore has no web support). */
-const deviceStorage: StateStorage =
-  Platform.OS === "web"
-    ? {
-        getItem: (name) => globalThis.localStorage?.getItem(name) ?? null,
-        setItem: (name, value) => globalThis.localStorage?.setItem(name, value),
-        removeItem: (name) => globalThis.localStorage?.removeItem(name),
-      }
-    : {
-        getItem: (name) => SecureStore.getItemAsync(name),
-        setItem: (name, value) => SecureStore.setItemAsync(name, value),
-        removeItem: (name) => SecureStore.deleteItemAsync(name),
-      };
 
 export const useLanguageStore = create<LanguageState>()(
   persist(
