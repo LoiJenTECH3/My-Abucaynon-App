@@ -27,40 +27,40 @@ How to use: when an item is done (merged, CI green, QA-checked), change `- [ ]` 
 ### Monorepo
 
 - [ ] Commit the template cleanup currently in the working tree
-- [ ] Move the Expo app into `apps/mobile/` (git mv), remove npm lockfile and `reset-project` script
-- [ ] Root `package.json` with pnpm + turbo scripts (`dev`, `build`, `lint`, `typecheck`, `test`)
-- [ ] `pnpm-workspace.yaml`, `turbo.json`, `tsconfig.base.json` (strict)
+- [x] Move the Expo app into `apps/mobile/` (git mv), remove npm lockfile and `reset-project` script (2026-12-08, not yet committed)
+- [x] Root `package.json` with pnpm + turbo scripts (`dev`, `build`, `lint`, `typecheck`, `test`) (2026-12-08, not yet committed)
+- [x] `pnpm-workspace.yaml`, `turbo.json`, `tsconfig.base.json` (strict) (2026-12-08, not yet committed)
 - [ ] Verify a single copy of react-native (`pnpm why react-native`) and the app boots from the monorepo
 
 ### Shared packages
 
-- [ ] `packages/shared`: permission keys + default role bundles
-- [ ] `packages/shared`: status enums + allowed-transition tables
+- [x] `packages/shared`: permission keys + default role bundles (2026-12-08, not yet committed)
+- [x] `packages/shared`: status enums + allowed-transition tables (2026-12-08, not yet committed)
 - [ ] `packages/shared`: EN/FIL i18n files + key-parity test
-- [ ] `packages/db`: Drizzle setup, `drizzle.config.ts`, migrations folder
+- [x] `packages/db`: Drizzle setup, `drizzle.config.ts`, migrations folder (2026-12-08, not yet committed)
 - [ ] `packages/db`: local Postgres via docker-compose
-- [ ] `packages/db`: seed script (puroks, roles, permissions, document types, categories, committees, inventory, Super Admin)
+- [x] `packages/db`: seed script (puroks, roles, permissions, document types, categories, committees, inventory, Super Admin) (2026-12-08, not yet committed)
 
 ### API skeleton
 
-- [ ] `apps/api` Express 5 app with Helmet, CORS, pino logging
-- [ ] Error middleware + standard error shape
-- [ ] `GET /healthz`
-- [ ] Vitest + Supertest setup against a test database
+- [x] `apps/api` Express 5 app with Helmet, CORS, pino logging (2026-12-08, not yet committed)
+- [x] Error middleware + standard error shape (2026-12-08, not yet committed)
+- [x] `GET /healthz` (2026-12-08, not yet committed)
+- [x] Vitest + Supertest setup against a test database (2026-12-08, not yet committed)
 
 ### Mobile baseline
 
-- [ ] Install core libraries with `npx expo install` (Clerk, TanStack Query, Zustand, RHF, i18next, Sentry, lucide)
+- [x] Install core libraries with `npx expo install` (Clerk, TanStack Query, Zustand, RHF, i18next, Sentry, lucide) (2026-12-08, not yet committed)
 - [ ] NativeWind spike on iOS / Android / web (fallback: StyleSheet tokens, record ADR)
 - [ ] Update `app.json`: name, bundle IDs, `web.output` for staff SPA, `web.bundler: metro`
-- [ ] Root layout with providers (Query, i18n, Sentry)
+- [x] Root layout with providers (Query, i18n, Sentry) (2026-12-08, not yet committed)
 
 ### Delivery
 
 - [ ] `eas.json` profiles: development, preview (APK / TestFlight), production
 - [ ] GitHub Actions CI: install, lint, typecheck, test (with Postgres service)
 - [ ] Husky + lint-staged + Prettier + ESLint
-- [ ] `.env.example` for API and mobile; secrets in EAS / host only
+- [x] `.env.example` for API and mobile; secrets in EAS / host only (2026-12-08, not yet committed)
 - [ ] Deploy API to staging with migrations on deploy
 - [ ] Sentry receiving errors from app and API
 - [ ] Root `CLAUDE.md` (stack, commands, conventions) + `docs/adr/0001-monorepo.md`
@@ -69,13 +69,13 @@ How to use: when an item is done (merged, CI green, QA-checked), change `- [ ]` 
 
 ## Sprint 1: Auth, consent, profile, permissions
 
-- [ ] Clerk email-code sign-up / sign-in screens (custom, large text)
-- [ ] API auth chain: Clerk middleware → load user (lazy upsert) → permission check → verified check
-- [ ] `GET /v1/me` (user, profile, role, permissions, verified, consentRequired)
-- [ ] Data privacy consent screen + `POST /v1/me/consent` (versioned)
-- [ ] Complete profile screen + `PUT /v1/me/profile` + `GET /v1/puroks`
-- [ ] Route guard: onboarding → consent → profile → home
-- [ ] Pending-verification banner + "Visit the hall to verify" screen
+- [x] Clerk email-code sign-up / sign-in screens (custom, large text) (2026-12-08, not yet committed)
+- [x] API auth chain: Clerk middleware → load user (lazy upsert) → permission check → verified check (2026-12-08, not yet committed)
+- [x] `GET /v1/me` (user, profile, role, permissions, verified, consentRequired) (2026-12-08, not yet committed)
+- [x] Data privacy consent screen + `POST /v1/me/consent` (versioned) (2026-12-08, not yet committed)
+- [x] Complete profile screen + `PUT /v1/me/profile` + `GET /v1/puroks` (2026-12-08, not yet committed)
+- [x] Route guard: onboarding → consent → profile → home (2026-12-08, not yet committed)
+- [x] Pending-verification banner + "Visit the hall to verify" screen (2026-12-08, not yet committed)
 - [ ] `useCan(permission)` hook; staff area hidden for non-staff
 - [x] Language picker on first launch (persisted)
 - [ ] Clerk `user.deleted` webhook (scrub PII, revoke tokens)
@@ -99,11 +99,11 @@ How to use: when an item is done (merged, CI green, QA-checked), change `- [ ]` 
 - [ ] `notify()` outbox + Expo push dispatcher (chunks of 100)
 - [ ] Push receipts job (remove invalid tokens)
 - [ ] Deep links from push to the right screen
-- [ ] Notifications inbox (list, mark read, unread badge)
+- [x] Notifications inbox (list, mark read, unread badge) (2026-12-08, not yet committed)
 - [ ] R2 presigned upload helper
 - [ ] Announcements manager (create, edit, pin, urgent, image)
 - [ ] Urgent announcement broadcast push to all devices
-- [ ] Resident announcements feed + detail
+- [x] Resident announcements feed + detail (2026-12-08, not yet committed)
 - [ ] Verification push now sent when staff verify a resident
 - [ ] Tests: chunking, re-dispatch idempotency, token cleanup
 - [ ] QA checklist passed
@@ -195,7 +195,7 @@ How to use: when an item is done (merged, CI green, QA-checked), change `- [ ]` 
 
 - [ ] Activities manager (staff CRUD)
 - [ ] Resident list + month calendar + detail
-- [ ] "Remind me" toggle
+- [x] "Remind me" toggle (2026-12-08, not yet committed)
 - [ ] Daily reminder job (08:00 Asia/Manila, for next-day activities)
 - [ ] QA checklist passed
 

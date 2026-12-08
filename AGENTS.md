@@ -65,8 +65,8 @@ Propose any change and let the user decide. Use exactly these packages:
 
 ## Repo layout
 
-- **Now:** a single Expo SDK 58 app at the repo root, installed with npm (`package-lock.json`). Use npm and `npx expo …`.
-- **Target** (PLAN.md Sprint 0): a pnpm + Turborepo monorepo:
+- A pnpm + Turborepo monorepo (`pnpm-lock.yaml`). Install from the repo root with pnpm; never npm or yarn.
+- Env: the API and `packages/db` read the repo-root `.env` (Neon writes `DATABASE_URL*` there). The app reads `apps/mobile/.env`, which holds only `EXPO_PUBLIC_*` values.
 
 ```
 apps/mobile      Expo app: routes in src/app/, features in src/features/<module>/
@@ -174,18 +174,19 @@ Rules:
 The commands below are for reference; the dev-server ones are for the user to run.
 
 ```bash
-# now (single app, npm)
-npx expo start
-npx expo lint
-npx tsc --noEmit
-npx expo install <pkg>        # ALWAYS for app deps; never npm/yarn/pnpm add
-npx expo install --fix        # fix incompatible versions
-npx expo-doctor               # diagnose dependency/config issues
+# run from the repo root
+pnpm lint | pnpm typecheck | pnpm test                    # via turbo
+pnpm --filter mobile exec expo install <pkg>             # ALWAYS for app deps
+pnpm --filter mobile exec expo install --fix             # fix incompatible versions
+(cd apps/mobile && npx expo-doctor)                     # diagnose dependency/config issues
+pnpm db:generate                                         # drizzle-kit generate, then:
+pnpm db:migrate                                          # apply migrations (unpooled URL)
+pnpm db:seed                                             # reference data (puroks, roles, ...)
+pnpm --filter @abucaynon/db seed:demo                    # DEMO data; refuses the production branch
 
-# after the Sprint 0 monorepo restructure (pnpm)
-pnpm dev | pnpm lint | pnpm typecheck | pnpm test        # via turbo
-pnpm --filter mobile exec expo install <pkg>
-pnpm --filter db exec drizzle-kit generate               # then migrate
+# dev servers (the user runs these, never the agent)
+pnpm --filter mobile start                               # Expo, from apps/mobile
+pnpm --filter api dev                                    # API on :4000
 npx inngest-cli@latest dev                               # local Inngest dev server
 ```
 

@@ -1,9 +1,10 @@
+import { useSignIn } from "@clerk/expo";
 import { Image } from "expo-image";
 import { router } from "expo-router";
-import { Check, LockKeyhole, Mail } from "lucide-react-native";
+import { Mail } from "lucide-react-native";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, Text, View } from "react-native";
+import { Text, View } from "react-native";
 
 import { authImages } from "../assets";
 import { AuthScreen } from "../components/AuthScreen";
@@ -12,12 +13,35 @@ import { AppleIcon, GoogleIcon } from "../components/BrandIcons";
 import { OUTLINE_BUTTON_ICON_SIZE, OutlineButton } from "../components/OutlineButton";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { TextLink } from "../components/TextLink";
+import { clerkErrorKey, EMAIL_RE, isClerkCode } from "../clerk";
 import { useSocialSignIn } from "../hooks/useSocialSignIn";
 
+/** Log In with an emailed 6-digit code (Clerk email_code). No passwords. */
 export function SignInScreen() {
   const { t } = useTranslation();
-  const [remember, setRemember] = useState(true);
   const { signInWith, pending, failed } = useSocialSignIn();
+  const { signIn, fetchStatus } = useSignIn();
+  const [email, setEmail] = useState("");
+  const [errorKey, setErrorKey] = useState<string | null>(null);
+  const [noAccount, setNoAccount] = useState(false);
+  const sending = fetchStatus === "fetching";
+
+  const sendCode = async () => {
+    const emailAddress = email.trim();
+    setNoAccount(false);
+    if (!EMAIL_RE.test(emailAddress)) {
+      setErrorKey("authErrors.invalidEmail");
+      return;
+    }
+    setErrorKey(null);
+    const { error } = await signIn.emailCode.sendCode({ emailAddress });
+    if (error) {
+      setNoAccount(isClerkCode(error, "form_identifier_not_found"));
+      setErrorKey(clerkErrorKey(error));
+      return;
+    }
+    router.push({ pathname: "/verify", params: { mode: "sign-in", email: emailAddress } });
+  };
 
   return (
     <AuthScreen
@@ -58,44 +82,36 @@ export function SignInScreen() {
         keyboardType="email-address"
         autoCapitalize="none"
         autoComplete="email"
+        textContentType="emailAddress"
+        value={email}
+        onChangeText={(v) => {
+          setEmail(v);
+          setErrorKey(null);
+        }}
+        returnKeyType="send"
+        onSubmitEditing={() => void sendCode()}
       />
-      <AuthTextField
-        className="mt-[12px]"
-        icon={LockKeyhole}
-        iconSize={32}
-        label={t("common.password")}
-        secure
-        autoComplete="password"
-      />
+      <Text className="mt-[8px] font-inter text-[16px] leading-[22px] text-navy-soft">{t("signIn.codeHint")}</Text>
 
-      <View className="mt-[6px] flex-row items-center justify-between">
-        <Pressable
-          accessibilityRole="checkbox"
-          accessibilityState={{ checked: remember }}
-          onPress={() => setRemember((r) => !r)}
-          className="min-h-12 flex-row items-center gap-[10px] pl-[3px]"
+      {errorKey ? (
+        <Text
+          accessibilityRole="alert"
+          accessibilityLiveRegion="polite"
+          className="mt-[8px] font-inter-semibold text-[17px] leading-[24px] text-error"
         >
-          <View
-            className={`h-[25px] w-[25px] items-center justify-center rounded-[6px] ${
-              remember ? "bg-[#2F7BF9]" : "border-2 border-field-border bg-white"
-            }`}
-          >
-            {remember ? <Check size={18} color="#FFFFFF" strokeWidth={3} /> : null}
-          </View>
-          <Text className="font-inter-medium text-[18px] text-ink">{t("signIn.rememberMe")}</Text>
-        </Pressable>
-        <TextLink
-          label={t("signIn.forgotPassword")}
-          className="py-3 text-[17px]"
-          onPress={() => router.push("/forgot-password")}
-        />
-      </View>
+          {t(errorKey)}
+        </Text>
+      ) : null}
+      {noAccount ? (
+        <TextLink label={t("signIn.signUpInstead")} className="py-3 text-[18px]" onPress={() => router.push("/sign-up")} />
+      ) : null}
 
       <PrimaryButton
-        className="mt-[13px]"
+        className="mt-[16px]"
         height={67}
-        label={t("signIn.submit")}
-        onPress={() => router.push("/verify")}
+        label={t("signIn.sendCode")}
+        loading={sending}
+        onPress={() => void sendCode()}
       />
 
       <Text className="mt-[8px] text-center font-inter-medium text-[20px] leading-[26px] text-ink">

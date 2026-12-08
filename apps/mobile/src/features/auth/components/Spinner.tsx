@@ -1,3 +1,4 @@
+import { Image, type ImageSource } from "expo-image";
 import { useEffect } from "react";
 import { View } from "react-native";
 import Animated, {
@@ -76,8 +77,20 @@ function arcPath(c: number, r: number, a0: number, a1: number) {
  * Reanimated runs natively on every device. Decorative; pair it with a visible
  * "Loading..." label (which carries the a11y role).
  * Uses `.get()` / `.set()` on shared values for React Compiler compatibility.
+ *
+ * Pass `logo` to show a round logo in the middle instead of the dot. The logo
+ * stays upright (it sits outside the rotating ring), is clipped to a circle,
+ * and leaves a small white gap inside the ring.
  */
-export function Spinner({ size = 52, stroke = 6 }: { size?: number; stroke?: number }) {
+export function Spinner({
+  size = 52,
+  stroke = 6,
+  logo,
+}: {
+  size?: number;
+  stroke?: number;
+  logo?: ImageSource | number;
+}) {
   const spin = useSharedValue(0); // 0 → 1 per turn, linear, forever
   const hue = useSharedValue(0); // 0 → 3 per color loop
   const pulse = useSharedValue(0); // 0 → 1 → 0
@@ -124,6 +137,8 @@ export function Spinner({ size = 52, stroke = 6 }: { size?: number; stroke?: num
   const c = size / 2;
   const r = (size - stroke) / 2;
   const dotSize = Math.round(size * 0.2);
+  /** Inside diameter of the ring minus a 4pt gap on each side. */
+  const logoSize = Math.max(0, size - stroke * 2 - 8);
   const step = ARC_DEGREES / SEGMENTS;
 
   const spinStyle = useAnimatedStyle(() => ({
@@ -165,9 +180,18 @@ export function Spinner({ size = 52, stroke = 6 }: { size?: number; stroke?: num
           })}
         </Svg>
       </Animated.View>
-      <Animated.View
-        style={[{ width: dotSize, height: dotSize, borderRadius: dotSize / 2 }, dotStyle]}
-      />
+      {logo != null ? (
+        <Image
+          source={logo}
+          style={{ width: logoSize, height: logoSize, borderRadius: logoSize / 2 }}
+          contentFit="cover"
+          accessible={false}
+        />
+      ) : (
+        <Animated.View
+          style={[{ width: dotSize, height: dotSize, borderRadius: dotSize / 2 }, dotStyle]}
+        />
+      )}
     </View>
   );
 }

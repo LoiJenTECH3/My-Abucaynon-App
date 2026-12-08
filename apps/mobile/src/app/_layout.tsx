@@ -15,13 +15,16 @@ import {
   Poppins_700Bold,
   Poppins_800ExtraBold,
 } from "@expo-google-fonts/poppins";
-import { ClerkProvider } from "@clerk/expo";
+import { ClerkProvider, useAuth } from "@clerk/expo";
 import { tokenCache } from "@clerk/expo/token-cache";
 import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
-import { useEffect } from "react";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
 
+import { CrashScreen } from "@/components/errors/CrashScreen";
+import { queryClient } from "@/lib/queryClient";
 import { initSentry, Sentry } from "@/lib/sentry";
 
 initSentry();
@@ -33,6 +36,20 @@ const publishableKey: string = process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY ?? 
 if (!publishableKey) {
   throw new Error("Missing EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY. Add it to your .env file.");
 }
+
+/** Drops every cached query when the signed-in user changes, so no one sees the last user's data. */
+function ClearCacheOnUserChange() {
+  const { userId } = useAuth();
+  const previous = useRef(userId);
+  useEffect(() => {
+    if (previous.current !== userId) queryClient.clear();
+    previous.current = userId;
+  }, [userId]);
+  return null;
+}
+
+/** Any screen that crashes while rendering shows Try again / Go back / Restart app. */
+export { CrashScreen as ErrorBoundary };
 
 function RootLayout() {
   const [loaded, error] = useFonts({
@@ -54,7 +71,10 @@ function RootLayout() {
 
   return (
     <ClerkProvider publishableKey={publishableKey} tokenCache={tokenCache}>
-      <Stack screenOptions={{ headerShown: false }} />
+      <QueryClientProvider client={queryClient}>
+        <ClearCacheOnUserChange />
+        <Stack screenOptions={{ headerShown: false }} />
+      </QueryClientProvider>
     </ClerkProvider>
   );
 }

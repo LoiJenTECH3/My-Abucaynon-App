@@ -21,8 +21,8 @@ const STATUS_BAR_SKY = "#83C8FD";
 const SKY_WHITE_AT = 0.88;
 /** SplashWaves' top edge near the center of the screen (viewBox y ≈ 130 of 200). */
 const WAVES_TOP_FROM_BOTTOM = SPLASH_WAVES_HEIGHT - 130;
-/** Spinner diameter and ring thickness. */
-const SPINNER_SIZE = 41;
+/** Spinner diameter and ring thickness. Big enough for the logo inside to read (~46pt). */
+const SPINNER_SIZE = 64;
 const SPINNER_STROKE = 5;
 /** Spinner + gap (16) + "Loading..." line (24) + gap (10) + credit line (18). */
 const SPINNER_BLOCK_HEIGHT = SPINNER_SIZE + 16 + 24 + 10 + 18;
@@ -81,7 +81,7 @@ export function SplashScreen() {
       </View>
 
       <View className="absolute inset-x-0 items-center" style={{ top: spinnerTop }}>
-        <Spinner size={SPINNER_SIZE} stroke={SPINNER_STROKE} />
+        <Spinner size={SPINNER_SIZE} stroke={SPINNER_STROKE} logo={authImages.developerLogo} />
         <Text
           accessibilityRole="progressbar"
           className="mt-[16px] font-inter-semibold text-[19px] leading-[24px] text-black"

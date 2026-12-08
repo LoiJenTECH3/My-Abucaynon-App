@@ -10,7 +10,8 @@
     "ios": {
       "icon": "./assets/expo.icon",
       "bundleIdentifier": "com.loijentech.myabucaynon",
-      "supportsTablet": true
+      "supportsTablet": true,
+      "usesAppleSignIn": true
     },
     "android": {
       "package": "com.loijentech.myabucaynon",
@@ -47,12 +48,14 @@
         }
       ],
       "expo-localization",
+      "expo-apple-authentication",
       "@clerk/expo",
       "expo-secure-store",
       "expo-web-browser",
       "@sentry/react-native",
       "expo-image",
-      "expo-status-bar"
+      "expo-status-bar",
+      "@clerk/expo-google-signin"
     ],
     "experiments": {
       "typedRoutes": true,

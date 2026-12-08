@@ -1,5 +1,7 @@
 import { useSSO } from "@clerk/expo";
-import type { OAuthStrategy } from "@clerk/expo/types";
+import { useSignInWithApple } from "@clerk/expo/apple";
+import { useSignInWithGoogle } from "@clerk/expo/google";
+import type { OAuthStrategy, SetActive, SignUpResource } from "@clerk/expo/types";
 import * as AuthSession from "expo-auth-session";
 import { router, type Href } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
@@ -17,27 +19,81 @@ const STRATEGY: Record<SocialProvider, OAuthStrategy> = {
   apple: "oauth_apple",
 };
 
-/** Preloads the browser on Android so the provider sheet opens faster. */
-function useWarmUpBrowser() {
+/**
+ * Native Google sign-in needs the Google Cloud OAuth client IDs that are set on the
+ * Clerk instance (see apps/mobile/.env.example). Without them we use browser SSO,
+ * which works with Clerk's shared development credentials.
+ */
+const GOOGLE_WEB_CLIENT_ID = process.env.EXPO_PUBLIC_CLERK_GOOGLE_WEB_CLIENT_ID;
+const GOOGLE_IOS_CLIENT_ID = process.env.EXPO_PUBLIC_CLERK_GOOGLE_IOS_CLIENT_ID;
+
+const useNativeGoogle =
+  (Platform.OS === "android" && !!GOOGLE_WEB_CLIENT_ID) ||
+  (Platform.OS === "ios" && !!GOOGLE_WEB_CLIENT_ID && !!GOOGLE_IOS_CLIENT_ID);
+
+/** Sign in with Apple is native on iOS only; Android and web use browser SSO. */
+const useNativeApple = Platform.OS === "ios";
+
+/** Cancellation codes from the native Google sheet (the hook already swallows most). */
+const CANCEL_CODES = new Set(["SIGN_IN_CANCELLED", "-5", "ERR_REQUEST_CANCELED"]);
+
+type FlowResult = {
+  createdSessionId: string | null;
+  setActive?: SetActive;
+  signUp?: SignUpResource | null;
+};
+
+function isCancellation(err: unknown): boolean {
+  return (
+    typeof err === "object" &&
+    err !== null &&
+    "code" in err &&
+    CANCEL_CODES.has(String((err as { code: unknown }).code))
+  );
+}
+
+/** Preloads the browser on Android so the SSO sheet opens faster. */
+function useWarmUpBrowser(enabled: boolean) {
   useEffect(() => {
-    if (Platform.OS !== "android") return;
+    if (!enabled || Platform.OS !== "android") return;
     void WebBrowser.warmUpAsync();
     return () => {
       void WebBrowser.coolDownAsync();
     };
-  }, []);
+  }, [enabled]);
 }
 
 /**
- * Google / Apple sign-in through Clerk's browser SSO flow (`useSSO`).
- * One flow covers both sign-in and sign-up: Clerk transfers a new account to sign-up itself.
- * Works on iOS, Android and web; no native Google/Apple SDK setup needed.
+ * Google / Apple sign-in. One flow covers both sign-in and sign-up: Clerk turns a
+ * new account into a sign-up by itself.
+ *
+ * - Apple on iOS: native Sign in with Apple sheet (`useSignInWithApple`, dev build).
+ * - Google on iOS/Android: native Google sheet (`useSignInWithGoogle`, dev build)
+ *   once the Google client IDs are configured.
+ * - Everything else (Apple on Android, web, Google without client IDs): Clerk's
+ *   browser SSO flow (`useSSO`).
+ *
+ * Cancelling is not an error: the result has no session and nothing is shown.
  */
 export function useSocialSignIn() {
-  useWarmUpBrowser();
+  useWarmUpBrowser(!useNativeGoogle);
   const { startSSOFlow } = useSSO();
+  const { startGoogleAuthenticationFlow } = useSignInWithGoogle();
+  const { startAppleAuthenticationFlow } = useSignInWithApple();
   const [pending, setPending] = useState<SocialProvider | null>(null);
   const [failed, setFailed] = useState(false);
+
+  const runFlow = useCallback(
+    (provider: SocialProvider): Promise<FlowResult> => {
+      if (provider === "google" && useNativeGoogle) return startGoogleAuthenticationFlow();
+      if (provider === "apple" && useNativeApple) return startAppleAuthenticationFlow();
+      return startSSOFlow({
+        strategy: STRATEGY[provider],
+        redirectUrl: AuthSession.makeRedirectUri({ scheme: APP_SCHEME, path: "sso-callback" }),
+      });
+    },
+    [startAppleAuthenticationFlow, startGoogleAuthenticationFlow, startSSOFlow],
+  );
 
   const signInWith = useCallback(
     async (provider: SocialProvider) => {
@@ -45,10 +101,7 @@ export function useSocialSignIn() {
       setPending(provider);
       setFailed(false);
       try {
-        const { createdSessionId, setActive, signUp } = await startSSOFlow({
-          strategy: STRATEGY[provider],
-          redirectUrl: AuthSession.makeRedirectUri({ scheme: APP_SCHEME, path: "sso-callback" }),
-        });
+        const { createdSessionId, setActive, signUp } = await runFlow(provider);
 
         if (createdSessionId && setActive) {
           await setActive({
@@ -71,20 +124,21 @@ export function useSocialSignIn() {
         }
 
         // The instance needs fields the provider didn't send. Email is the only
-        // required field today and Google/Apple both supply it, so treat it as a failure.
+        // required field and Google/Apple both supply it, so treat it as a failure.
         if (signUp?.status === "missing_requirements") {
-          if (__DEV__) console.warn("SSO sign-up missing:", signUp.missingFields);
+          if (__DEV__) console.warn("Social sign-up missing:", signUp.missingFields);
           setFailed(true);
         }
-        // Otherwise the user closed the browser: not an error, do nothing.
+        // Otherwise the user closed the sheet: not an error, do nothing.
       } catch (err) {
-        if (__DEV__) console.error("Social sign-in error:", JSON.stringify(err, null, 2));
+        if (isCancellation(err)) return;
+        if (__DEV__) console.error(`${provider} sign-in error:`, JSON.stringify(err, null, 2));
         setFailed(true);
       } finally {
         setPending(null);
       }
     },
-    [pending, startSSOFlow],
+    [pending, runFlow],
   );
 
   return { signInWith, pending, failed };

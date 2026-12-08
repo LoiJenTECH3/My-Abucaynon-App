@@ -1,0 +1,25 @@
+{
+  "name": "abucaynon",
+  "version": "1.0.0",
+  "private": true,
+  "packageManager": "pnpm@12.26.0",
+  "scripts": {
+    "start": "pnpm --filter mobile start",
+    "mobile": "pnpm --filter mobile start",
+    "api": "pnpm --filter api dev",
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "db:generate": "pnpm --filter @abucaynon/db generate",
+    "db:migrate": "pnpm --filter @abucaynon/db migrate",
+    "db:seed": "pnpm --filter @abucaynon/db seed"
+  },
+  "devDependencies": {
+    "@neon/config": "^1.14.17",
+    "@neon/env": "^2.1.20",
+    "turbo": "^2.11.14",
+    "typescript": "~6.0.3"
+  }
+}

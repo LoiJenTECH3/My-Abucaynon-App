@@ -8,6 +8,8 @@ const colors = {
   accent: "#FFC107",
   "accent-dark": "#FFA000",
   success: "#2E7D32",
+  // Amber dark enough for AA text on white/amber-50; the bright accent is for fills only.
+  warning: "#A15C00",
   error: "#D32F2F",
   surface: "#F5F9FF",
   border: "#E0E6F2",
@@ -21,6 +23,8 @@ const colors = {
   "success-surface": "#E8F5E9",
   "error-surface": "#FDECEA",
   "info-surface": "#E1F5FE",
+  "warning-surface": "#FFF4DC",
+  "accent-surface": "#FFF8E1",
 
   // Auth-flow specific
   navy: "#0B1468", // headings

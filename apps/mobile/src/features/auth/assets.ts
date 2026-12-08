@@ -6,12 +6,7 @@ export const authImages = {
   // Splash background with the seal, text, spinner and status bar painted out.
   splashTop: require("@/assets/images/auth/splash-top.png"),
   verify: require("@/assets/images/auth/verify-illustration.png"),
-  forgot: require("@/assets/images/auth/forgot-illustration.png"),
-};
-
-/** Demo values shown in the mockup. Replace with real Clerk data in Sprint 1. */
-export const authDemo = {
-  email: "juan.dela.cruz@email.com",
-  otp: "742916",
-  resendSeconds: 58,
+  // Developer logo shown inside the splash spinner. 192px square copy of
+  // design/LoiJenTECH Logo Round png.png (the original is 2080×2048, 8 MB).
+  developerLogo: require("@/assets/images/auth/loijentech-logo.png"),
 };
