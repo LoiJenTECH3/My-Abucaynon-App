@@ -10,6 +10,7 @@ import {
   ANNOUNCEMENT_CATEGORIES,
   BOOKING_STATUSES,
   DOCUMENT_TYPE_CODES,
+  REQUEST_PURPOSE_CODES,
   LOST_FOUND_STATUSES,
   REPORT_CATEGORY_CODES,
   REPORT_STATUSES,
@@ -19,6 +20,7 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   date,
+  doublePrecision,
   index,
   integer,
   jsonb,
@@ -90,6 +92,10 @@ export const users = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     clerkUserId: text("clerk_user_id").notNull().unique(),
     email: text("email"),
+    /** Name and avatar from Clerk (synced by the user.created webhook job). The resident's
+     *  official name lives in `profiles`; these are for display until the profile exists. */
+    name: text("name"),
+    imageUrl: text("image_url"),
     roleId: integer("role_id")
       .notNull()
       .references(() => roles.id),
@@ -183,20 +189,31 @@ export const documentRequests = pgTable(
     documentTypeId: integer("document_type_id")
       .notNull()
       .references(() => documentTypes.id),
+    purposeCode: text("purpose_code", { enum: REQUEST_PURPOSE_CODES }).notNull().default("other"),
+    /** Free text when purposeCode is "other" (empty otherwise). */
     purpose: text("purpose").notNull(),
     fields: jsonb("fields").notNull().default(sql`'{}'::jsonb`),
     status: requestStatus("status").notNull().default("submitted"),
+    /** Idempotency-Key of the create call, so a retried submit returns the same request. */
+    idempotencyKey: text("idempotency_key"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (t) => [
     index("document_requests_user_idx").on(t.userId, t.createdAt),
+    uniqueIndex("document_requests_user_idempotency_uq").on(t.userId, t.idempotencyKey),
     // One open request per document type per resident (SPEC §3A).
     uniqueIndex("document_requests_one_open_uq")
       .on(t.userId, t.documentTypeId)
       .where(sql`status NOT IN ('released', 'rejected')`),
   ],
 );
+
+/** Per-year counter behind ABC-YYYY-NNNNNN reference numbers (bumped with UPDATE … RETURNING). */
+export const requestRefCounters = pgTable("request_ref_counters", {
+  year: integer("year").primaryKey(),
+  counter: integer("counter").notNull().default(0),
+});
 
 export const requestStatusHistory = pgTable("request_status_history", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -238,15 +255,61 @@ export const reports = pgTable(
       .notNull()
       .references(() => puroks.id),
     landmark: text("landmark"),
+    /** Optional map pin (WGS84). Both set or both null. */
+    latitude: doublePrecision("latitude"),
+    longitude: doublePrecision("longitude"),
+    /** GPS accuracy radius in meters, when the pin came from the phone's location. */
+    locationAccuracyM: doublePrecision("location_accuracy_m"),
     hideIdentity: boolean("hide_identity").notNull().default(false),
     status: reportStatus("status").notNull().default("received"),
+    /** The app's Idempotency-Key: a retried submit returns the same report. */
+    idempotencyKey: text("idempotency_key"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [index("reports_user_idx").on(t.userId, t.createdAt)],
+  (t) => [
+    index("reports_user_idx").on(t.userId, t.createdAt),
+    uniqueIndex("reports_user_idempotency_uq").on(t.userId, t.idempotencyKey),
+  ],
 );
 
-// ── Bookings (Sprint 8 adds the btree_gist exclusion constraint) ─────
+/** Up to 3 photos per report, stored as PRIVATE ImageKit files (signed URLs only). */
+export const reportPhotos = pgTable(
+  "report_photos",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    reportId: uuid("report_id")
+      .notNull()
+      .references(() => reports.id, { onDelete: "cascade" }),
+    /** 0, 1 or 2: the slot in the report. */
+    position: integer("position").notNull(),
+    fileId: text("file_id").notNull().unique(),
+    filePath: text("file_path").notNull(),
+    width: integer("width"),
+    height: integer("height"),
+    sizeBytes: integer("size_bytes"),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("report_photos_slot_uq").on(t.reportId, t.position)],
+);
+
+export const reportStatusHistory = pgTable(
+  "report_status_history",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    reportId: uuid("report_id")
+      .notNull()
+      .references(() => reports.id, { onDelete: "cascade" }),
+    fromStatus: reportStatus("from_status"),
+    toStatus: reportStatus("to_status").notNull(),
+    actorId: uuid("actor_id").references(() => users.id),
+    reason: text("reason"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("report_status_history_report_idx").on(t.reportId, t.createdAt)],
+);
+
+// ── Bookings ─────────────────────────────────────────────────────────
 
 export const inventoryItems = pgTable("inventory_items", {
   id: serial("id").primaryKey(),
@@ -264,12 +327,22 @@ export const bookings = pgTable(
     userId: uuid("user_id").references(() => users.id),
     status: bookingStatus("status").notNull().default("pending"),
     purpose: text("purpose"),
+    /** Staff's reason for a rejection, or the label of a staff block. */
+    reason: text("reason"),
     startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
     endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+    /** Client-sent Idempotency-Key, so a retried create returns the same booking. */
+    idempotencyKey: text("idempotency_key"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [index("bookings_user_idx").on(t.userId, t.startsAt)],
+  // The court exclusion constraint (btree_gist) is in migration 0005, a custom SQL file:
+  // Drizzle can't express EXCLUDE constraints.
+  (t) => [
+    index("bookings_user_idx").on(t.userId, t.startsAt),
+    index("bookings_kind_status_idx").on(t.kind, t.status, t.startsAt),
+    uniqueIndex("bookings_user_idempotency_uq").on(t.userId, t.idempotencyKey),
+  ],
 );
 
 export const bookingLines = pgTable(
@@ -300,9 +373,17 @@ export const lostFoundItems = pgTable(
     locationText: text("location_text").notNull(),
     happenedOn: date("happened_on").notNull(),
     status: lostFoundStatus("status").notNull().default("open"),
+    /** The one optional photo: a PRIVATE ImageKit file, shown through signed URLs. */
+    photoFileId: text("photo_file_id").unique(),
+    photoPath: text("photo_path"),
+    idempotencyKey: text("idempotency_key"),
     createdAt: createdAt(),
   },
-  (t) => [index("lost_found_status_idx").on(t.status, t.createdAt)],
+  (t) => [
+    index("lost_found_status_idx").on(t.status, t.createdAt),
+    index("lost_found_user_idx").on(t.userId, t.createdAt),
+    uniqueIndex("lost_found_user_idempotency_uq").on(t.userId, t.idempotencyKey),
+  ],
 );
 
 // ── Announcements & activities ────────────────────────────────────

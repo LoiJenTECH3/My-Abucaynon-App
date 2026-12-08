@@ -28,6 +28,7 @@ const app = createApp({
   db,
   corsOrigins: env.CORS_ORIGINS.split(",").map((s) => s.trim()).filter(Boolean),
   logLevel: env.LOG_LEVEL,
+  clerkWebhookSecret: env.CLERK_WEBHOOK_SIGNING_SECRET,
   auth: clerkAuth({
     secretKey: env.CLERK_SECRET_KEY,
     publishableKey: env.CLERK_PUBLISHABLE_KEY ?? env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY,

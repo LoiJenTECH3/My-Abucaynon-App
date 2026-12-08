@@ -10,7 +10,7 @@ import { Text, TextInput, View } from "react-native";
 
 import { useSessionPrefs } from "@/stores/session";
 
-import { clerkErrorKey, navigateAfterAuth } from "../clerk";
+import { clerkErrorKey, clerkErrorParams, navigateAfterAuth } from "../clerk";
 import { AuthScreen } from "../components/AuthScreen";
 import { AuthTextField } from "../components/AuthTextField";
 import { PrimaryButton } from "../components/PrimaryButton";
@@ -25,6 +25,7 @@ export function ResetPasswordScreen() {
   const { signIn, fetchStatus } = useSignIn();
   const setRememberMe = useSessionPrefs((s) => s.setRememberMe);
   const [errorKey, setErrorKey] = useState<string | null>(null);
+  const [errorParams, setErrorParams] = useState<Record<string, number>>({});
   const confirmRef = useRef<ComponentRef<typeof TextInput>>(null);
   const busy = fetchStatus === "fetching";
   // Reached without a verified reset code (e.g. reopened from history): start over.
@@ -44,6 +45,7 @@ export function ResetPasswordScreen() {
     const { error } = await signIn.resetPasswordEmailCode.submitPassword({ password, signOutOfOtherSessions: true });
     if (error) {
       setErrorKey(clerkErrorKey(error));
+      setErrorParams(clerkErrorParams(error));
       return;
     }
     if (signIn.status === "complete") {
@@ -142,7 +144,7 @@ export function ResetPasswordScreen() {
               accessibilityLiveRegion="polite"
               className="mt-[10px] font-inter-semibold text-[17px] leading-[24px] text-error"
             >
-              {t(errorKey)}
+              {t(errorKey, errorParams)}
             </Text>
           ) : null}
 

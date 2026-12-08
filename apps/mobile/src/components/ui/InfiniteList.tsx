@@ -1,10 +1,11 @@
 import type { InfiniteData, UseInfiniteQueryResult } from "@tanstack/react-query";
 import type { ReactElement } from "react";
-import { ActivityIndicator, FlatList, RefreshControl, View } from "react-native";
+import { FlatList, RefreshControl, View } from "react-native";
 
 import { errorMessageKey } from "@/lib/api";
 import { colors, spacing } from "@/theme";
 
+import { Spinner } from "./Spinner";
 import { ErrorState, LoadingState } from "./StateViews";
 
 type PageShape<T> = { items: T[]; nextCursor: string | null };
@@ -18,19 +19,28 @@ export function InfiniteList<T extends { id: string }>({
   renderItem,
   empty,
   header,
+  columns = 1,
+  bottomInset = 0,
 }: {
   query: UseInfiniteQueryResult<InfiniteData<PageShape<T>>>;
   renderItem: (item: T) => ReactElement;
   empty: ReactElement;
   header?: ReactElement;
+  /** Grid columns (e.g. 2 for photo cards). */
+  columns?: number;
+  /** Extra space at the end, e.g. so a floating button never covers the last row. */
+  bottomInset?: number;
 }) {
   const items = query.data?.pages.flatMap((p) => p.items) ?? [];
   return (
     <FlatList
+      key={`cols-${columns}`}
+      numColumns={columns}
+      columnWrapperStyle={columns > 1 ? { gap: spacing.sm + 4 } : undefined}
       data={items}
       keyExtractor={(item) => item.id}
       renderItem={({ item }) => renderItem(item)}
-      contentContainerStyle={{ padding: spacing.screenX, gap: spacing.sm + 4, paddingBottom: spacing.xl }}
+      contentContainerStyle={{ padding: spacing.screenX, gap: spacing.sm + 4, paddingBottom: spacing.xl + bottomInset }}
       ListHeaderComponent={header}
       ListHeaderComponentStyle={{ marginBottom: spacing.xs }}
       ListEmptyComponent={
@@ -44,7 +54,9 @@ export function InfiniteList<T extends { id: string }>({
       }
       ListFooterComponent={
         query.isFetchingNextPage ? (
-          <ActivityIndicator color={colors.primary} style={{ marginVertical: spacing.md }} />
+          <View style={{ alignItems: "center", marginVertical: spacing.md }}>
+            <Spinner size={36} stroke={4} />
+          </View>
         ) : query.isError && items.length > 0 ? (
           <ErrorState messageKey={errorMessageKey(query.error)} onRetry={() => void query.fetchNextPage()} />
         ) : (

@@ -2,9 +2,10 @@
  * DEMO DATA ONLY. For local and dev-branch demos; never run against production.
  *   pnpm --filter @abucaynon/db seed:demo
  *
- * - Always: sample announcements, activities and lost & found posts.
+ * - Always: sample announcements, activities and 3 lost & found posts.
  * - With SEED_DEMO_CLERK_ID (a Clerk user who has opened the app once, so their
- *   `users` row exists): sample requests, reports, bookings and notifications for them.
+ *   `users` row exists): 3 document requests, 3 reports (each in a different
+ *   status, with its status history), bookings and notifications for them.
  *
  * Every demo row is tagged so it can be removed with `pnpm --filter @abucaynon/db seed:demo --clear`.
  */
@@ -23,7 +24,9 @@ import {
   lostFoundItems,
   notifications,
   reportCategories,
+  reportStatusHistory,
   reports,
+  requestStatusHistory,
   users,
 } from "./schema";
 
@@ -136,7 +139,26 @@ async function main() {
         locationText: "Basketball court",
         happenedOn: at(-3, 12).toISOString().slice(0, 10),
       },
+      {
+        type: "found",
+        title: "Set of house keys",
+        description: `${DEMO} Three keys on a red keychain, found beside the Purok 5 waiting shed. Claim at the hall.`,
+        category: "keys",
+        locationText: "Purok 5 waiting shed",
+        happenedOn: at(-2, 12).toISOString().slice(0, 10),
+      },
     ]);
+
+    // A staff block on the court (shows as "Blocked" in every resident's day view).
+    await db.insert(bookings).values({
+      kind: "court",
+      userId: null,
+      status: "blocked",
+      purpose: `${DEMO} Barangay youth league games`,
+      reason: "Barangay youth league games",
+      startsAt: at(5, 6),
+      endsAt: at(5, 9),
+    });
 
     const clerkId = process.env.SEED_DEMO_CLERK_ID;
     if (!clerkId) {
@@ -149,41 +171,122 @@ async function main() {
       return;
     }
 
+    // 3 document requests, one per status a resident usually sees.
     const types = await db.select().from(documentTypes);
     const typeId = (code: string) => types.find((t) => t.code === code)?.id ?? 0;
     const year = new Date().getFullYear();
-    await db.insert(documentRequests).values([
+    const requestSamples = [
       {
-        referenceNo: `ABC-${year}-900001`,
-        userId: user.id,
-        documentTypeId: typeId("barangay_clearance"),
-        purpose: `${DEMO} Employment`,
-        status: "under_review",
+        ref: `ABC-${year}-900001`,
+        code: "barangay_clearance",
+        purposeCode: "employment" as const,
+        fields: { ctc_number: "CTC-2026-12345" },
+        flow: ["submitted"] as const,
+        createdAt: at(-1, 9),
+      },
+      {
+        ref: `ABC-${year}-900002`,
+        code: "certificate_of_residency",
+        purposeCode: "school" as const,
+        fields: { years_of_residency: 12 },
+        flow: ["submitted", "under_review"] as const,
         createdAt: at(-2, 10),
       },
       {
-        referenceNo: `ABC-${year}-900002`,
-        userId: user.id,
-        documentTypeId: typeId("certificate_of_residency"),
-        purpose: `${DEMO} School requirement`,
-        status: "ready_for_pickup",
+        ref: `ABC-${year}-900003`,
+        code: "certificate_of_indigency",
+        purposeCode: "medical_assistance" as const,
+        fields: { household_members: 5, monthly_income: 8000 },
+        flow: ["submitted", "under_review", "ready_for_pickup"] as const,
         createdAt: at(-4, 14),
       },
-    ]);
+    ];
+    for (const r of requestSamples) {
+      const [row] = await db
+        .insert(documentRequests)
+        .values({
+          referenceNo: r.ref,
+          userId: user.id,
+          documentTypeId: typeId(r.code),
+          purposeCode: r.purposeCode,
+          purpose: DEMO,
+          fields: r.fields,
+          status: r.flow[r.flow.length - 1],
+          createdAt: r.createdAt,
+        })
+        .returning({ id: documentRequests.id });
+      if (!row) continue;
+      await db.insert(requestStatusHistory).values(
+        r.flow.map((status, i) => ({
+          requestId: row.id,
+          fromStatus: i === 0 ? null : r.flow[i - 1],
+          toStatus: status,
+          createdAt: new Date(r.createdAt.getTime() + i * 6 * 60 * 60 * 1000),
+        })),
+      );
+    }
 
-    const [drainage] = await db
-      .select({ id: reportCategories.id })
-      .from(reportCategories)
-      .where(eq(reportCategories.code, "drainage"));
-    if (drainage) {
-      await db.insert(reports).values({
-        userId: user.id,
-        categoryId: drainage.id,
+    // 3 reports: Received, In Progress, Resolved.
+    const categories = await db.select({ id: reportCategories.id, code: reportCategories.code }).from(reportCategories);
+    const categoryId = (code: string) => categories.find((c) => c.code === code)?.id;
+    const reportSamples = [
+      {
+        code: "street_lights",
+        description: `${DEMO} The street light in front of the chapel has been off for a week. The road is very dark at night.`,
+        purokId: 2,
+        landmark: "In front of the chapel",
+        latitude: 11.2449,
+        longitude: 125.0042,
+        flow: ["received"] as const,
+        createdAt: at(0, 7),
+      },
+      {
+        code: "drainage",
         description: `${DEMO} Clogged canal causing flooding after rain.`,
         purokId: 3,
-        status: "in_progress",
+        landmark: "Beside the basketball court",
+        latitude: null,
+        longitude: null,
+        flow: ["received", "assigned", "in_progress"] as const,
         createdAt: at(-3, 9),
-      });
+      },
+      {
+        code: "garbage",
+        description: `${DEMO} Garbage was not collected for two weeks near the Purok 6 corner.`,
+        purokId: 6,
+        landmark: "Purok 6 corner store",
+        latitude: 11.2437,
+        longitude: 125.0031,
+        flow: ["received", "assigned", "in_progress", "resolved"] as const,
+        createdAt: at(-6, 16),
+      },
+    ];
+    for (const r of reportSamples) {
+      const id = categoryId(r.code);
+      if (!id) continue;
+      const [row] = await db
+        .insert(reports)
+        .values({
+          userId: user.id,
+          categoryId: id,
+          description: r.description,
+          purokId: r.purokId,
+          landmark: r.landmark,
+          latitude: r.latitude,
+          longitude: r.longitude,
+          status: r.flow[r.flow.length - 1],
+          createdAt: r.createdAt,
+        })
+        .returning({ id: reports.id });
+      if (!row) continue;
+      await db.insert(reportStatusHistory).values(
+        r.flow.map((status, i) => ({
+          reportId: row.id,
+          fromStatus: i === 0 ? null : r.flow[i - 1],
+          toStatus: status,
+          createdAt: new Date(r.createdAt.getTime() + i * 12 * 60 * 60 * 1000),
+        })),
+      );
     }
 
     const [court] = await db
@@ -197,6 +300,14 @@ async function main() {
         endsAt: at(5, 19),
       })
       .returning({ id: bookings.id });
+    await db.insert(bookings).values({
+      kind: "court",
+      userId: user.id,
+      purpose: `${DEMO} Purok 4 practice game`,
+      status: "pending",
+      startsAt: at(12, 19),
+      endsAt: at(12, 21),
+    });
     const [equipment] = await db
       .insert(bookings)
       .values({
@@ -224,7 +335,7 @@ async function main() {
         type: "demo",
         titleKey: "notifications.types.requestReady.title",
         bodyKey: "notifications.types.requestReady.body",
-        params: { ref: `ABC-${year}-900002` },
+        params: { ref: `ABC-${year}-900003` },
         createdAt: at(-1, 15),
       },
       {

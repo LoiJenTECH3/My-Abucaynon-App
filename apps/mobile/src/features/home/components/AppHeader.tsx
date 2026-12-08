@@ -12,7 +12,7 @@ export function AppHeader({ unread, onBellPress }: { unread: number; onBellPress
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm + 4 }}>
       <Image
-        source={authImages.logo}
+        source={authImages.logoSmall}
         style={{ width: 60, height: 60 }}
         contentFit="contain"
         accessibilityLabel={t("splash.logoLabel")}

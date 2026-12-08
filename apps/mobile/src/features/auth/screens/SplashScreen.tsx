@@ -1,23 +1,24 @@
+import { useAuth } from "@clerk/expo";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { Spinner } from "@/components/ui/Spinner";
 import { languageHydrated } from "@/stores/language";
 
 import { authImages } from "../assets";
 import { SPLASH_WAVES_HEIGHT, SplashWaves } from "../components/SplashWaves";
-import { Spinner } from "../components/Spinner";
 
 const SPLASH_DURATION_MS = 2500;
-/** splash-top.png is 1179×1939 (@3x) and starts right under the status bar. */
+/** splash-top.jpg is 1179×1939 (@3x) and starts right under the status bar. */
 const SKY_RATIO = 1179 / 1939;
-/** Sky colour behind the status bar, sampled from the top row of splash-top.png. */
+/** Sky colour behind the status bar, sampled from the top row of splash-top.jpg. */
 const STATUS_BAR_SKY = "#83C8FD";
-/** In splash-top.png the white curve is fully clear of the lake ~88% of the way down (at center). */
+/** In splash-top.jpg the white curve is fully clear of the lake ~88% of the way down (at center). */
 const SKY_WHITE_AT = 0.88;
 /** SplashWaves' top edge near the center of the screen (viewBox y ≈ 130 of 200). */
 const WAVES_TOP_FROM_BOTTOM = SPLASH_WAVES_HEIGHT - 130;
@@ -38,20 +39,28 @@ export function SplashScreen() {
   const wavesTop = height - WAVES_TOP_FROM_BOTTOM;
   const spinnerTop = whiteTop + Math.max(0, (wavesTop - whiteTop - SPINNER_BLOCK_HEIGHT) / 2);
 
+  const { isLoaded, isSignedIn } = useAuth();
+  const [shownLongEnough, setShownLongEnough] = useState(false);
+  const [languageReady, setLanguageReady] = useState(false);
+
   useEffect(() => {
     let cancelled = false;
-    const timer = setTimeout(() => {
-      // Splash → language picker (saved choice preselected) → Welcome.
-      // Wait for the saved language to load so the picker can preselect it.
-      void languageHydrated().then(() => {
-        if (!cancelled) router.replace("/language");
-      });
-    }, SPLASH_DURATION_MS);
+    const timer = setTimeout(() => setShownLongEnough(true), SPLASH_DURATION_MS);
+    // Welcome must open in the saved language, so wait for it to load.
+    void languageHydrated().then(() => {
+      if (!cancelled) setLanguageReady(true);
+    });
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
   }, []);
+
+  // 1. Splash → 2. Welcome / Get Started → 3. Log In (design/Authentication-Flow.png).
+  // Signed-in residents skip straight to the Dashboard (Home); setup steps are linked from there.
+  useEffect(() => {
+    if (shownLongEnough && languageReady && isLoaded) router.replace(isSignedIn ? "/home" : "/welcome");
+  }, [shownLongEnough, languageReady, isLoaded, isSignedIn]);
 
   return (
     <View className="flex-1 bg-white">

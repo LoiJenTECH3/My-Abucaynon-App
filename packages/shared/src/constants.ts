@@ -1,7 +1,16 @@
 export const TIMEZONE = "Asia/Manila";
 
 /** Bump when the privacy policy text changes; users are re-prompted for consent (SPEC §3G). */
-export const PRIVACY_POLICY_VERSION = "2026-12-01";
+export const PRIVACY_POLICY_VERSION = "2026-12-08";
+/** Effective date shown at the top of the policy (YYYY-MM-DD, Asia/Manila). */
+export const PRIVACY_POLICY_EFFECTIVE = "2026-12-08";
+
+/**
+ * Data Protection Officer contact for the policy. The barangay must name its DPO
+ * (PLAN.md prerequisites); until then the policy points residents to the hall.
+ * Set this to the DPO's official email once the barangay provides it.
+ */
+export const DPO_EMAIL: string | null = null;
 
 /** Puroks 1–9 (confirmed by the barangay, PLAN.md prerequisites). */
 export const PUROK_COUNT = 9;

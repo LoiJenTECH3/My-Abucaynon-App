@@ -14,7 +14,9 @@ import { AnnouncementCard } from "@/features/announcements/components/Announceme
 import { useHighlightedAnnouncements } from "@/features/announcements/api";
 import { useActiveItems, useMe } from "@/features/me/api";
 import { ActiveTransactionCard } from "@/features/me/components/ActiveTransactionCard";
+import { SetupChecklist } from "@/features/me/components/SetupChecklist";
 import { VerificationBanner } from "@/features/me/components/VerificationBanner";
+import { setupStep } from "@/features/me/setup";
 import { useUnreadCount } from "@/features/notifications/api";
 import { ServiceGrid } from "@/features/services/components/ServiceGrid";
 import { errorMessageKey } from "@/lib/api";
@@ -59,7 +61,9 @@ export function HomeScreen() {
         <AppHeader unread={unread.data?.count ?? 0} onBellPress={() => router.push("/notifications")} />
 
         {me.data ? <GreetingCard me={me.data} onPress={() => router.push("/profile")} /> : null}
-        {me.data && !me.data.verified ? <VerificationBanner /> : null}
+        {/* Next step after sign-in: finish setup (consent, profile), then the hall visit. */}
+        {me.data ? <SetupChecklist me={me.data} /> : null}
+        {me.data && setupStep(me.data) === "hall" ? <VerificationBanner /> : null}
 
         <View style={{ gap: spacing.sm }}>
           <SectionHeader title={t("home.servicesTitle")} />
@@ -69,9 +73,9 @@ export function HomeScreen() {
         <View style={{ gap: spacing.sm }}>
           <SectionHeader
             title={t("home.activeTitle")}
-            actionLabel={active.data && active.data.items.length > PREVIEW_ITEMS ? t("common.seeAll") : undefined}
+            actionLabel={active.data && active.data.items.length > 0 ? t("common.seeAll") : undefined}
             actionA11yLabel={t("home.activeSeeAll")}
-            onAction={() => router.push("/services")}
+            onAction={() => router.push("/services/items")}
           />
           {active.isPending ? (
             <LoadingState />

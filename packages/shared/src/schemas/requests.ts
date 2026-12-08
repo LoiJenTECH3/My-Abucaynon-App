@@ -1,0 +1,128 @@
+import { z } from "zod";
+
+import { REQUEST_STATUSES } from "../status";
+import { isoDateTime, pageSchema } from "./common";
+import { DOCUMENT_TYPE_CODES } from "./content";
+
+/*
+ * Document requests (SPEC §3A). Residents can submit 24/7 from the app; only
+ * pickup at the hall follows office hours (HALL_HOURS).
+ */
+
+/** Why the resident needs the document. "other" asks for a short text. */
+export const REQUEST_PURPOSE_CODES = [
+  "employment",
+  "school",
+  "scholarship",
+  "loan",
+  "medical_assistance",
+  "financial_assistance",
+  "travel",
+  "business",
+  "legal",
+  "other",
+] as const;
+export type RequestPurposeCode = (typeof REQUEST_PURPOSE_CODES)[number];
+
+/**
+ * One extra field a document type asks for (stored in document_types.required_fields).
+ * The app labels it with the i18n key `requests.fields.<key>`.
+ */
+export const documentFieldSchema = z.object({
+  key: z.string().regex(/^[a-z][a-z0-9_]{1,40}$/),
+  type: z.enum(["text", "number"]),
+  required: z.boolean(),
+  maxLength: z.number().int().positive().optional(),
+  min: z.number().optional(),
+  max: z.number().optional(),
+});
+export type DocumentField = z.infer<typeof documentFieldSchema>;
+
+/** Default extra fields per document type (seeded into the catalog; staff may edit later). */
+export const DEFAULT_DOCUMENT_FIELDS: Record<(typeof DOCUMENT_TYPE_CODES)[number], DocumentField[]> = {
+  barangay_clearance: [{ key: "ctc_number", type: "text", required: false, maxLength: 30 }],
+  certificate_of_residency: [{ key: "years_of_residency", type: "number", required: true, min: 0, max: 120 }],
+  certificate_of_indigency: [
+    { key: "household_members", type: "number", required: true, min: 1, max: 30 },
+    { key: "monthly_income", type: "number", required: false, min: 0, max: 1_000_000 },
+  ],
+};
+
+export const documentTypeSchema = z.object({
+  code: z.enum(DOCUMENT_TYPE_CODES),
+  fields: z.array(documentFieldSchema),
+});
+export type DocumentType = z.infer<typeof documentTypeSchema>;
+export const documentTypesResponseSchema = z.object({ items: z.array(documentTypeSchema) });
+
+export const REQUEST_RULES = { purposeOtherMax: 120, textFieldMax: 120 } as const;
+
+/** New request form. `fields` is checked against the document type's catalog on the server. */
+export const requestCreateSchema = z
+  .object({
+    documentCode: z.enum(DOCUMENT_TYPE_CODES, "validation.required"),
+    purposeCode: z.enum(REQUEST_PURPOSE_CODES, "validation.required"),
+    purposeOther: z
+      .string()
+      .trim()
+      .max(REQUEST_RULES.purposeOtherMax, "validation.tooLong")
+      .optional()
+      .transform((v) => (v ? v : undefined)),
+    fields: z.record(z.string(), z.union([z.string().trim().max(REQUEST_RULES.textFieldMax), z.number()])).default({}),
+  })
+  .refine((v) => v.purposeCode !== "other" || Boolean(v.purposeOther), {
+    path: ["purposeOther"],
+    message: "validation.required",
+  });
+export type RequestCreateInput = z.input<typeof requestCreateSchema>;
+export type RequestCreateData = z.output<typeof requestCreateSchema>;
+
+/**
+ * Checks `fields` against a document type's field list. Returns field → i18n
+ * error key; an empty object means valid. Unknown keys are reported too.
+ */
+export function validateDocumentFields(
+  defs: DocumentField[],
+  fields: Record<string, string | number>,
+): Record<string, string> {
+  const problems: Record<string, string> = {};
+  const known = new Set(defs.map((d) => d.key));
+  for (const key of Object.keys(fields)) if (!known.has(key)) problems[key] = "validation.invalid";
+  for (const def of defs) {
+    const raw = fields[def.key];
+    const empty = raw === undefined || raw === "";
+    if (empty) {
+      if (def.required) problems[def.key] = "validation.required";
+      continue;
+    }
+    if (def.type === "number") {
+      const n = typeof raw === "number" ? raw : Number(raw);
+      if (!Number.isFinite(n)) problems[def.key] = "validation.number";
+      else if ((def.min !== undefined && n < def.min) || (def.max !== undefined && n > def.max)) {
+        problems[def.key] = "validation.numberRange";
+      }
+    } else if (String(raw).length > (def.maxLength ?? REQUEST_RULES.textFieldMax)) {
+      problems[def.key] = "validation.tooLong";
+    }
+  }
+  return problems;
+}
+
+export const requestSummarySchema = z.object({
+  id: z.uuid(),
+  referenceNo: z.string(),
+  documentCode: z.enum(DOCUMENT_TYPE_CODES),
+  purposeCode: z.enum(REQUEST_PURPOSE_CODES),
+  status: z.enum(REQUEST_STATUSES),
+  createdAt: isoDateTime,
+});
+export type RequestSummary = z.infer<typeof requestSummarySchema>;
+export const requestsPageSchema = pageSchema(requestSummarySchema);
+
+export const requestDetailSchema = requestSummarySchema.extend({
+  purposeOther: z.string().nullable(),
+  fields: z.record(z.string(), z.union([z.string(), z.number()])),
+  /** Status changes, oldest first. `reason` is set for Needs Info / Rejected. */
+  history: z.array(z.object({ status: z.enum(REQUEST_STATUSES), at: isoDateTime, reason: z.string().nullable() })),
+});
+export type RequestDetail = z.infer<typeof requestDetailSchema>;

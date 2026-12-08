@@ -1,21 +1,25 @@
 import { useUser } from "@clerk/expo";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { SUFFIXES, profileInputSchema, type ProfileData, type ProfileInput } from "@abucaynon/shared";
+import { SUFFIXES, emailSchema, profileInputSchema, type ProfileData, type ProfileInput } from "@abucaynon/shared";
 import { router } from "expo-router";
-import { IdCard } from "lucide-react-native";
+import { IdCard, MailCheck } from "lucide-react-native";
 import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { Text, TextInput, View } from "react-native";
 
+import { Button } from "@/components/ui/Button";
 import { ChoiceGroup } from "@/components/ui/ChoiceGroup";
 import { FormField } from "@/components/ui/FormField";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { Screen } from "@/components/ui/Screen";
 import { ErrorState, LoadingState } from "@/components/ui/StateViews";
-import { useMe, usePuroks, useSaveProfile } from "@/features/me/api";
+import { BackButton } from "@/features/auth/components/BackButton";
+import { usePuroks, useSaveProfile } from "@/features/me/api";
 import { ApiError, errorMessageKey } from "@/lib/api";
-import { colors, spacing, typography } from "@/theme";
+import { colors, radii, spacing, typography } from "@/theme";
+
+import { EmailStepError, useAccountEmail } from "../useAccountEmail";
 
 const NO_SUFFIX = "none";
 
@@ -28,7 +32,6 @@ function joinDate(y: string, m: string, d: string) {
 /** Step 6: the resident profile (SPEC §3G). Validated with the shared Zod schema. */
 export function CompleteProfileScreen() {
   const { t } = useTranslation();
-  const me = useMe();
   const puroks = usePuroks();
   const save = useSaveProfile();
   const [date, setDate] = useState({ y: "", m: "", d: "" });
@@ -46,19 +49,11 @@ export function CompleteProfileScreen() {
       phone: "",
     },
   });
-  // Prefill what the resident already gave at sign-up (or Google/Apple sent),
-  // without overwriting anything they have typed.
+  // Name fields start blank: residents type their official name as on their ID.
+  // Only the mobile number given at sign-up is prefilled (never overwriting typing).
   useEffect(() => {
-    if (!user) return;
-    const mobile = user.unsafeMetadata?.mobile;
-    const prefill: Partial<Record<"firstName" | "lastName" | "phone", string>> = {
-      firstName: user.firstName ?? "",
-      lastName: user.lastName ?? "",
-      phone: typeof mobile === "string" ? mobile : "",
-    };
-    for (const [key, value] of Object.entries(prefill) as ["firstName" | "lastName" | "phone", string][]) {
-      if (value && !getValues(key)) setValue(key, value);
-    }
+    const mobile = user?.unsafeMetadata?.mobile;
+    if (typeof mobile === "string" && mobile && !getValues("phone")) setValue("phone", mobile);
   }, [user, getValues, setValue]);
 
   const err = (name: keyof ProfileInput) => {
@@ -72,7 +67,18 @@ export function CompleteProfileScreen() {
     setValue("birthdate", joinDate(next.y, next.m, next.d), { shouldValidate: formState.isSubmitted });
   };
 
-  const onSubmit = handleSubmit((data) => {
+  // Email: typed by the resident (blank to start), then set as the Clerk account's
+  // primary email. A new address is confirmed with a 6-digit code first.
+  const accountEmail = useAccountEmail();
+  const [email, setEmail] = useState("");
+  const [emailError, setEmailError] = useState<string | null>(null);
+  const [code, setCode] = useState("");
+  const [codeError, setCodeError] = useState<string | null>(null);
+  const [codeResent, setCodeResent] = useState(false);
+  const pendingData = useRef<ProfileData | null>(null);
+  const stepKey = (error: unknown) => (error instanceof EmailStepError ? error.messageKey : "authErrors.generic");
+
+  const saveProfile = (data: ProfileData) => {
     save.mutate(data, {
       onSuccess: (updated) => router.replace(updated.verified ? "/home" : "/verify-at-hall?from=onboarding"),
       onError: (error) => {
@@ -83,7 +89,48 @@ export function CompleteProfileScreen() {
         }
       },
     });
-  });
+  };
+
+  const onSubmit = () => {
+    const parsed = emailSchema.safeParse(email);
+    setEmailError(parsed.success ? null : (parsed.error.issues[0]?.message ?? "validation.email"));
+    void handleSubmit(async (data) => {
+      if (!parsed.success) return;
+      try {
+        const step = await accountEmail.submit(parsed.data);
+        if (step.status === "ready") return saveProfile(data);
+        pendingData.current = data;
+        setCode("");
+        setCodeError(null);
+        setCodeResent(false);
+      } catch (error) {
+        setEmailError(stepKey(error));
+      }
+    })();
+  };
+
+  const onConfirmCode = async () => {
+    if (code.trim().length !== 6) return setCodeError("authErrors.enterCode");
+    setCodeError(null);
+    try {
+      await accountEmail.confirm(code);
+      if (pendingData.current) saveProfile(pendingData.current);
+    } catch (error) {
+      setCodeError(stepKey(error));
+    }
+  };
+
+  const onResend = async () => {
+    setCodeError(null);
+    try {
+      await accountEmail.resend();
+      setCodeResent(true);
+    } catch (error) {
+      setCodeError(stepKey(error));
+    }
+  };
+
+  const codeStep = accountEmail.pendingEmail !== null;
 
   if (puroks.isPending) return <LoadingState fullScreen />;
   if (puroks.isError) {
@@ -92,6 +139,10 @@ export function CompleteProfileScreen() {
 
   return (
     <Screen edges={["top", "bottom"]}>
+      {/* Opened from the Dashboard's setup card (or right after Consent). */}
+      <View style={{ marginTop: -spacing.md }}>
+        <BackButton fallback="/home" />
+      </View>
       <View style={{ alignItems: "center", gap: spacing.sm }}>
         <IdCard size={44} color={colors.primary} strokeWidth={2} />
         <Text accessibilityRole="header" style={[typography.title, { color: colors.navy, textAlign: "center" }]}>
@@ -115,6 +166,7 @@ export function CompleteProfileScreen() {
             autoCapitalize="words"
             autoComplete="name-given"
             textContentType="givenName"
+            placeholder={t("profileForm.firstNamePlaceholder")}
           />
         )}
       />
@@ -131,6 +183,7 @@ export function CompleteProfileScreen() {
             error={err("middleName")}
             autoCapitalize="words"
             autoComplete="name-middle"
+            placeholder={t("profileForm.middleNamePlaceholder")}
             returnKeyType="next"
             onSubmitEditing={() => lastNameRef.current?.focus()}
           />
@@ -150,6 +203,7 @@ export function CompleteProfileScreen() {
             autoCapitalize="words"
             autoComplete="name-family"
             textContentType="familyName"
+            placeholder={t("profileForm.lastNamePlaceholder")}
           />
         )}
       />
@@ -276,10 +330,74 @@ export function CompleteProfileScreen() {
       <FormField
         label={t("profileForm.email")}
         hint={t("profileForm.emailHint")}
-        value={me.data?.email ?? ""}
-        editable={false}
-        style={{ backgroundColor: colors.surface, color: colors["text-secondary"] }}
+        placeholder={t("profileForm.emailPlaceholder")}
+        value={email}
+        onChangeText={(v) => {
+          setEmail(v);
+          if (emailError) setEmailError(null);
+        }}
+        error={emailError ? t(emailError) : undefined}
+        editable={!codeStep && !accountEmail.busy}
+        keyboardType="email-address"
+        autoCapitalize="none"
+        autoCorrect={false}
+        autoComplete="email"
+        textContentType="emailAddress"
       />
+
+      {codeStep ? (
+        <View
+          style={{
+            gap: spacing.md,
+            padding: spacing.md,
+            borderRadius: radii.md,
+            backgroundColor: colors["primary-surface"],
+          }}
+        >
+          <View style={{ flexDirection: "row", gap: spacing.sm, alignItems: "flex-start" }}>
+            <MailCheck size={24} color={colors.primary} />
+            <Text accessibilityRole="alert" style={[typography.body, { color: colors["text-primary"], flex: 1 }]}>
+              {t("profileForm.emailCodeSent", { email: accountEmail.pendingEmail })}
+            </Text>
+          </View>
+          <FormField
+            label={t("profileForm.emailCode")}
+            value={code}
+            onChangeText={(v) => {
+              setCode(v.replace(/\D/g, ""));
+              if (codeError) setCodeError(null);
+            }}
+            error={codeError ? t(codeError) : undefined}
+            hint={codeResent ? t("verify.resent") : undefined}
+            keyboardType="number-pad"
+            maxLength={6}
+            autoComplete="one-time-code"
+            textContentType="oneTimeCode"
+            placeholder="123456"
+          />
+          <PrimaryButton
+            label={t("profileForm.emailConfirm")}
+            loading={accountEmail.busy || save.isPending}
+            onPress={() => void onConfirmCode()}
+          />
+          <Button
+            label={t("profileForm.emailResend")}
+            variant="text"
+            disabled={accountEmail.busy}
+            onPress={() => void onResend()}
+          />
+          <Button
+            label={t("profileForm.emailChange")}
+            variant="text"
+            disabled={accountEmail.busy}
+            onPress={() => {
+              accountEmail.cancel();
+              setCode("");
+              setCodeError(null);
+            }}
+          />
+        </View>
+      ) : null}
 
       {save.isError && !(save.error instanceof ApiError && save.error.code === "VALIDATION") ? (
         <ErrorState messageKey={errorMessageKey(save.error)} />
@@ -290,7 +408,13 @@ export function CompleteProfileScreen() {
         </Text>
       ) : null}
 
-      <PrimaryButton label={t("profileForm.submit")} loading={save.isPending} onPress={() => void onSubmit()} />
+      {codeStep ? null : (
+        <PrimaryButton
+          label={t("profileForm.submit")}
+          loading={save.isPending || accountEmail.busy}
+          onPress={onSubmit}
+        />
+      )}
     </Screen>
   );
 }

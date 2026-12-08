@@ -27,7 +27,7 @@ import { colors, fontFamily, gradients } from "@/theme";
  * Everything is laid out on a 393×370 base and scaled to the given width.
  */
 const BASE_W = 393;
-/** Same shape as welcome-family.png (1210×1140) so every slide is the same height. */
+/** Same shape as welcome-family.jpg (1210×1140) so every slide is the same height. */
 export const ILLUSTRATION_RATIO = 1210 / 1140;
 
 /** Demo reference number shown on the mock document screen. */

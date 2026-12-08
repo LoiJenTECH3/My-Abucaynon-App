@@ -134,6 +134,8 @@ export const lostFoundItemSchema = z.object({
   category: z.string(),
   locationText: z.string(),
   happenedOn: z.string(),
+  /** Small signed thumbnail of the post's photo, when it has one. */
+  thumbUrl: z.string().nullable(),
   createdAt: isoDateTime,
 });
 export type LostFoundItem = z.infer<typeof lostFoundItemSchema>;

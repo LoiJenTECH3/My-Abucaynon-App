@@ -102,6 +102,15 @@ export function requirePermission(key: Permission): RequestHandler {
   };
 }
 
+/** Gate for the staff area: the caller needs at least one of the keys (FORBIDDEN otherwise). */
+export function requireAnyPermission(keys: readonly Permission[]): RequestHandler {
+  return (req, _res, next) => {
+    const user = currentUser(req);
+    if (keys.some((key) => user.permissions.includes(key))) return next();
+    throw errors.forbidden();
+  };
+}
+
 /** Explicit verified check for protected resident actions (used with requirePermission). */
 export const requireVerified: RequestHandler = (req, _res, next) => {
   if (!currentUser(req).verified) throw errors.notVerified();

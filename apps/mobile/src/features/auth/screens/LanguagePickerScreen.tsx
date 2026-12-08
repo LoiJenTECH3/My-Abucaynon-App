@@ -8,7 +8,7 @@ import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { type AppLanguage, useLanguageStore } from "@/stores/language";
+import { type AppLanguage, changeLanguageSmoothly, useLanguageStore } from "@/stores/language";
 import { fontFamily, gradients } from "@/theme";
 
 import { authImages } from "../assets";
@@ -16,7 +16,7 @@ import { PhFlagIcon, UsFlagIcon } from "../components/FlagIcons";
 import { LanguageOption } from "../components/LanguageOption";
 import { SplashWaves } from "../components/SplashWaves";
 
-/** splash-top.png is 1179×1939; its white curve starts ~85% of the way down. */
+/** splash-top.jpg is 1179×1939; its white curve starts ~85% of the way down. */
 const SKY_RATIO = 1179 / 1939;
 const SKY_WHITE_AT = 0.85;
 const STATUS_BAR_SKY = "#83C8FD";
@@ -65,7 +65,7 @@ export function LanguagePickerScreen() {
 
   const choose = (language: AppLanguage) => {
     setSelected(language);
-    void i18n.changeLanguage(language); // live preview of the screen text
+    changeLanguageSmoothly(language); // live preview of the screen text
   };
 
   const onContinue = () => {

@@ -10,6 +10,7 @@ import {
   ROLE_KEYS,
   SYSTEM_ROLES,
   type RoleKey,
+  DEFAULT_DOCUMENT_FIELDS,
 } from "@abucaynon/shared";
 import { config } from "dotenv";
 import { eq, sql } from "drizzle-orm";
@@ -92,14 +93,31 @@ export async function seed(databaseUrl: string) {
           .onConflictDoNothing();
       }
 
+      // Extra fields per document (shown on the request form). Re-running the seed
+      // refreshes them; names stay as staff left them.
       await tx
         .insert(documentTypes)
         .values([
-          { code: "barangay_clearance", nameEn: "Barangay Clearance", nameFil: "Barangay Clearance" },
-          { code: "certificate_of_residency", nameEn: "Certificate of Residency", nameFil: "Sertipiko ng Paninirahan" },
-          { code: "certificate_of_indigency", nameEn: "Certificate of Indigency", nameFil: "Sertipiko ng Indigency" },
+          {
+            code: "barangay_clearance",
+            nameEn: "Barangay Clearance",
+            nameFil: "Barangay Clearance",
+            requiredFields: DEFAULT_DOCUMENT_FIELDS.barangay_clearance,
+          },
+          {
+            code: "certificate_of_residency",
+            nameEn: "Certificate of Residency",
+            nameFil: "Sertipiko ng Paninirahan",
+            requiredFields: DEFAULT_DOCUMENT_FIELDS.certificate_of_residency,
+          },
+          {
+            code: "certificate_of_indigency",
+            nameEn: "Certificate of Indigency",
+            nameFil: "Sertipiko ng Indigency",
+            requiredFields: DEFAULT_DOCUMENT_FIELDS.certificate_of_indigency,
+          },
         ])
-        .onConflictDoNothing();
+        .onConflictDoUpdate({ target: documentTypes.code, set: { requiredFields: sql`excluded.required_fields` } });
 
       await tx
         .insert(committees)

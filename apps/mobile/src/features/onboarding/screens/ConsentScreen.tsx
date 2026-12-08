@@ -1,6 +1,5 @@
-import { useClerk } from "@clerk/expo";
 import { router } from "expo-router";
-import { Check, ShieldCheck } from "lucide-react-native";
+import { Check, FileText, ShieldCheck } from "lucide-react-native";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, Text, View } from "react-native";
@@ -11,6 +10,7 @@ import { ConfirmationDialog } from "@/components/ui/ConfirmationDialog";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { Screen } from "@/components/ui/Screen";
 import { ErrorState } from "@/components/ui/StateViews";
+import { BackButton } from "@/features/auth/components/BackButton";
 import { useAcceptConsent } from "@/features/me/api";
 import { errorMessageKey } from "@/lib/api";
 import { colors, radii, spacing, typography } from "@/theme";
@@ -23,7 +23,6 @@ const SECTIONS = ["collect", "why", "who", "keep", "rights"] as const;
  */
 export function ConsentScreen() {
   const { t } = useTranslation();
-  const { signOut } = useClerk();
   const [agreed, setAgreed] = useState(false);
   const [declining, setDeclining] = useState(false);
   const accept = useAcceptConsent();
@@ -34,6 +33,9 @@ export function ConsentScreen() {
 
   return (
     <Screen edges={["top", "bottom"]}>
+      <View style={{ marginTop: -spacing.md }}>
+        <BackButton fallback="/home" />
+      </View>
       <View style={{ alignItems: "center", gap: spacing.sm }}>
         <View
           style={{
@@ -65,6 +67,8 @@ export function ConsentScreen() {
           </View>
         ))}
       </Card>
+
+      <Button variant="secondary" icon={FileText} label={t("consent.readFull")} onPress={() => router.push("/privacy-policy")} />
 
       <Pressable
         accessibilityRole="checkbox"
@@ -118,11 +122,12 @@ export function ConsentScreen() {
         message={t("consent.declineBody")}
         confirmLabel={t("consent.declineConfirm")}
         cancelLabel={t("consent.declineCancel")}
-        destructive
         onCancel={() => setDeclining(false)}
         onConfirm={() => {
           setDeclining(false);
-          void signOut();
+          // Not agreeing just leaves setup unfinished: they can still browse.
+          if (router.canGoBack()) router.back();
+          else router.replace("/home");
         }}
       />
     </Screen>

@@ -26,6 +26,14 @@ export function manilaHour(now = new Date()): number {
   return Number(new Intl.DateTimeFormat("en-US", { timeZone: TIMEZONE, hour: "numeric", hourCycle: "h23" }).format(now));
 }
 
+/** Calendar date "YYYY-MM-DD" in Asia/Manila, `daysAgo` days before `now`. */
+export function manilaDate(daysAgo = 0, now = new Date()): string {
+  // en-CA formats as YYYY-MM-DD.
+  return new Intl.DateTimeFormat("en-CA", { timeZone: TIMEZONE, year: "numeric", month: "2-digit", day: "2-digit" }).format(
+    new Date(now.getTime() - daysAgo * 86_400_000),
+  );
+}
+
 /** Short badge text: "9+" above nine. */
 export function badgeCount(n: number): string | null {
   if (n <= 0) return null;

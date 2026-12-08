@@ -1,5 +1,5 @@
 import type { AppNotification } from "@abucaynon/shared";
-import { router, type Href } from "expo-router";
+import { router } from "expo-router";
 import { Bell, CheckCheck } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { Pressable, Text, View } from "react-native";
@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/Button";
 import { InfiniteList } from "@/components/ui/InfiniteList";
 import { EmptyState } from "@/components/ui/StateViews";
 import { formatDateTime } from "@/lib/format";
+import { toAppHref } from "@/lib/links";
 import { useRefreshOnFocus } from "@/lib/useRefreshOnFocus";
 import { colors, radii, spacing, typography } from "@/theme";
 
@@ -77,7 +78,8 @@ export function NotificationsScreen() {
 
   const open = (item: AppNotification) => {
     if (item.readAt === null) markRead.mutate(item.id);
-    if (item.url) router.push(item.url as Href);
+    const href = toAppHref(item.url);
+    if (href) router.push(href);
   };
 
   return (

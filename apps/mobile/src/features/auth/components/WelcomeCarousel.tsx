@@ -20,6 +20,11 @@ import Animated, {
 
 /** Time each slide stays before the carousel moves on by itself. */
 const AUTO_ADVANCE_MS = 4000;
+/**
+ * The 2nd and 3rd slides are large SVG drawings. Drawing them while the screen
+ * slides in made Welcome open slowly, so they wait until the transition is done.
+ */
+const OFFSCREEN_SLIDES_DELAY_MS = 400;
 const DOT = 16;
 const DOT_ACTIVE = "#1F4FF2";
 
@@ -51,6 +56,12 @@ export function WelcomeCarousel({ slides, height }: Props) {
   const scrollX = useSharedValue(0);
   const [page, setPage] = useState(0);
   const [autoPlay, setAutoPlay] = useState(true);
+  const [offscreenReady, setOffscreenReady] = useState(false);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setOffscreenReady(true), OFFSCREEN_SLIDES_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, []);
 
   const onScroll = useAnimatedScrollHandler((e) => {
     scrollX.set(e.contentOffset.x);
@@ -98,7 +109,7 @@ export function WelcomeCarousel({ slides, height }: Props) {
             importantForAccessibility={i === page ? "yes" : "no-hide-descendants"}
             style={{ width, height }}
           >
-            {slide.render(width)}
+            {i === 0 || offscreenReady ? slide.render(width) : null}
           </View>
         ))}
       </Animated.ScrollView>

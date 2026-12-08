@@ -76,6 +76,11 @@ export async function acceptConsent(db: Database, userId: string) {
 }
 
 /** Consent comes first (RA 10173): no profile PII is stored before it. */
+/** Stores the account email Clerk reports (Clerk owns it; we keep a copy for staff and notices). */
+export async function setEmail(db: Database, userId: string, email: string) {
+  await db.update(users).set({ email, updatedAt: new Date() }).where(eq(users.id, userId));
+}
+
 export async function saveProfile(db: Database, userId: string, data: ProfileData) {
   if (!(await hasCurrentConsent(db, userId))) throw errors.consentRequired();
   const values = {

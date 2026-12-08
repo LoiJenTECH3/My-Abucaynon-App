@@ -5,9 +5,10 @@ import {
   documentTypes,
   lostFoundItems,
   notifications,
+  roles,
   users,
 } from "@abucaynon/db";
-import { PRIVACY_POLICY_VERSION, apiErrorSchema, meSchema } from "@abucaynon/shared";
+import { PRIVACY_POLICY_VERSION, apiErrorSchema, meSchema, staffSummarySchema } from "@abucaynon/shared";
 import { eq, inArray } from "drizzle-orm";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -219,5 +220,38 @@ describe.skipIf(!enabled)("API against Postgres", () => {
     expect(res.status).toBe(200);
     expect(res.body.items[0]).toMatchObject({ title: `${tag} zebra keychain` });
     expect(res.body.items[0]).not.toHaveProperty("userId");
+  });
+  it("staff summary: residents are refused, each count needs its own permission", async () => {
+    const promote = async (clerkId: string, roleKey: "staff" | "tanod") => {
+      await as(clerkId).get("/v1/me");
+      const [role] = await ctx.db.select({ id: roles.id }).from(roles).where(eq(roles.key, roleKey));
+      await ctx.db.update(users).set({ roleId: role!.id }).where(eq(users.clerkUserId, clerkId));
+    };
+
+    const resident = await as(ctx.newClerkId()).get("/v1/staff/summary");
+    expect(resident.status).toBe(403);
+    expect(apiErrorSchema.parse(resident.body).error.code).toBe("FORBIDDEN");
+
+    // Tanod is a staff-type role but holds none of the queue permissions.
+    const tanodId = ctx.newClerkId();
+    await promote(tanodId, "tanod");
+    const tanod = await as(tanodId).get("/v1/staff/summary");
+    expect(tanod.status).toBe(200);
+    expect(tanod.body).toEqual({
+      requestsPending: null,
+      reportsUnassigned: null,
+      bookingsPending: null,
+      residentsToVerify: null,
+    });
+
+    const staffId = ctx.newClerkId();
+    await promote(staffId, "staff");
+    const staff = await as(staffId).get("/v1/staff/summary");
+    expect(staff.status).toBe(200);
+    const summary = staffSummarySchema.parse(staff.body);
+    for (const value of Object.values(summary)) expect(typeof value).toBe("number");
+
+    const me = meSchema.parse((await as(staffId).get("/v1/me")).body);
+    expect(me.isStaff).toBe(true);
   });
 });

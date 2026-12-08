@@ -15,6 +15,7 @@ const colors = {
   border: "#E0E6F2",
   "text-primary": "#1A1A1A",
   "text-secondary": "#6B7280",
+  placeholder: "#A0A7B4", // faded sample text inside empty fields
   info: "#0288D1",
   background: "#FFFFFF",
 

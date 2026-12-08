@@ -1,9 +1,10 @@
 import { Redirect } from "expo-router";
 
 /**
- * Every launch: Splash → Choose Language → Welcome (signed out) or Home (signed in).
- * Splash and the language picker live outside the (auth)/(app) guards so they
- * always show; the picker decides where to go once Clerk has loaded.
+ * Every launch: Splash → Welcome / Get Started → Log In (signed out), or Home (signed in).
+ * From Log In: Sign Up → Verify, and Forgot Password → Verify → new password.
+ * Splash lives outside the (auth)/(app) guards so it always shows; it decides
+ * where to go once Clerk has loaded. Language is changed in Profile.
  */
 export default function Index() {
   return <Redirect href="/splash" />;

@@ -26,7 +26,7 @@ export function FormField({ label, error, hint, optionalLabel, style, ref, ...in
         ref={ref}
         accessibilityLabel={label}
         accessibilityHint={error ?? hint}
-        placeholderTextColor={colors["text-secondary"]}
+        placeholderTextColor={colors.placeholder}
         onFocus={(e) => {
           setFocused(true);
           input.onFocus?.(e);

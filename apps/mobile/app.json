@@ -55,7 +55,21 @@
       "@sentry/react-native",
       "expo-image",
       "expo-status-bar",
-      "@clerk/expo-google-signin"
+      "@clerk/expo-google-signin",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow My Abucaynon App to open your photos so you can attach them to a problem report.",
+          "cameraPermission": "Allow My Abucaynon App to use the camera so you can take a photo of a problem you are reporting.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow My Abucaynon App to use your location to pin where a reported problem is. It is only used when you tap Use my current location."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

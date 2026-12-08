@@ -19,6 +19,10 @@ export const errors = {
   consentRequired: () => new AppError(403, ERROR_CODES.CONSENT_REQUIRED, "errors.consentRequired"),
   profileRequired: () => new AppError(403, ERROR_CODES.PROFILE_REQUIRED, "errors.profileRequired"),
   notFound: () => new AppError(404, ERROR_CODES.NOT_FOUND, "errors.notFound"),
+  bookingConflict: (messageKey: string, details?: unknown) =>
+    new AppError(409, ERROR_CODES.BOOKING_CONFLICT, messageKey, details),
+  conflict: (messageKey: string) => new AppError(409, ERROR_CODES.CONFLICT, messageKey),
+  rateLimited: (messageKey: string) => new AppError(429, ERROR_CODES.RATE_LIMITED, messageKey),
   validation: (details: unknown) =>
     new AppError(400, ERROR_CODES.VALIDATION, "errors.validation", details),
 };

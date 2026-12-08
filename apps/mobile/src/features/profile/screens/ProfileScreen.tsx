@@ -1,6 +1,6 @@
 import { useClerk } from "@clerk/expo";
 import { router } from "expo-router";
-import { Info, Landmark, LogOut, ShieldCheck, Trash2 } from "lucide-react-native";
+import { BriefcaseBusiness, Info, Landmark, LogOut, ShieldCheck, Trash2, ListChecks } from "lucide-react-native";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
@@ -12,6 +12,7 @@ import { ConfirmationDialog } from "@/components/ui/ConfirmationDialog";
 import { Screen } from "@/components/ui/Screen";
 import { ErrorState, LoadingState } from "@/components/ui/StateViews";
 import { VerificationBadge } from "@/components/ui/VerificationBadge";
+import { SETUP_ROUTES, setupStep } from "@/features/me/setup";
 import { useMe, useSetLocale } from "@/features/me/api";
 import { verificationState } from "@/features/me/verification";
 import { errorMessageKey } from "@/lib/api";
@@ -29,10 +30,11 @@ function Field({ label, value }: { label: string; value: string }) {
 }
 
 export function ProfileScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const me = useMe();
   const { signOut } = useClerk();
-  const language = useLanguageStore((s) => s.language) ?? "en";
+  // Not chosen yet: show the language the app is using (the phone's, EN or FIL).
+  const language = useLanguageStore((s) => s.language) ?? (i18n.language.startsWith("fil") ? "fil" : "en");
   const setLanguage = useLanguageStore((s) => s.setLanguage);
   const saveLocale = useSetLocale();
   const [dialog, setDialog] = useState<"signOut" | "delete" | "about" | null>(null);
@@ -43,6 +45,7 @@ export function ProfileScreen() {
     return <ErrorState fullScreen messageKey={errorMessageKey(me.error)} onRetry={() => void me.refetch()} />;
   }
   const { profile } = me.data;
+  const step = setupStep(me.data);
 
   const changeLanguage = (lang: AppLanguage) => {
     setLanguage(lang);
@@ -74,8 +77,14 @@ export function ProfileScreen() {
         <Text style={[typography.caption, { color: colors["text-secondary"] }]}>{t("profile.editAtHall")}</Text>
       </Card>
 
-      {!me.data.verified ? (
+      {step === "consent" || step === "profile" ? (
+        <Button icon={ListChecks} label={t("profile.finishSetup")} onPress={() => router.push(SETUP_ROUTES[step])} />
+      ) : step === "hall" ? (
         <Button variant="secondary" icon={Landmark} label={t("verifyHall.seeHours")} onPress={() => router.push("/verify-at-hall")} />
+      ) : null}
+
+      {me.data.isStaff ? (
+        <Button icon={BriefcaseBusiness} label={t("staff.open")} onPress={() => router.push("/staff")} />
       ) : null}
 
       <Card style={{ gap: spacing.sm }}>

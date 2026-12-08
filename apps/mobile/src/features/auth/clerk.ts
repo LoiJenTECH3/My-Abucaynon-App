@@ -14,7 +14,7 @@ export function clerkErrorKey(error: unknown): string {
     case "form_password_pwned":
       return "authErrors.passwordPwned";
     case "form_password_length_too_short":
-      return "authErrors.passwordTooShort";
+      return clerkPasswordMin(error) ? "authErrors.passwordMinLength" : "authErrors.passwordTooShort";
     case "form_password_not_strong_enough":
     case "form_password_validation_failed":
       return "authErrors.passwordWeak";
@@ -40,6 +40,24 @@ export function clerkErrorKey(error: unknown): string {
   }
 }
 
+
+/**
+ * The minimum password length Clerk asked for, read from its error message
+ * ("Passwords must be 15 characters or more."). The Clerk Dashboard setting can
+ * differ from the app's PASSWORD_MIN_LENGTH, so show residents the real number.
+ */
+export function clerkPasswordMin(error: unknown): number | null {
+  const first = (error as { errors?: { code?: string; longMessage?: string; message?: string }[] } | null)?.errors?.[0];
+  if (first?.code !== "form_password_length_too_short") return null;
+  const match = /(\d+)/.exec(first.longMessage ?? first.message ?? "");
+  return match ? Number(match[1]) : null;
+}
+
+/** i18n options for a Clerk error's message (e.g. the minimum password length). */
+export function clerkErrorParams(error: unknown): Record<string, number> {
+  const min = clerkPasswordMin(error);
+  return min ? { min } : {};
+}
 
 /** Shared `finalize({ navigate })` handler: wait out session tasks, then go Home. */
 export const navigateAfterAuth = ({

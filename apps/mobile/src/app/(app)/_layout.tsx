@@ -10,12 +10,12 @@ import { errorMessageKey } from "@/lib/api";
 export { CrashScreen as ErrorBoundary };
 
 /**
- * Signed-in area. Which screen shows comes from OUR database (/v1/me), never Clerk:
- *   consent required → Data Privacy Consent
- *   no profile       → Complete Resident Profile
- *   otherwise        → the resident tabs, verified or not. Unverified residents
- *                      see the hall-verification banner and screen instead of
- *                      being blocked from read-only services.
+ * Signed-in area. After Clerk sign-in everyone lands on the Dashboard (tabs).
+ * Account setup comes from OUR database (/v1/me), never Clerk, and is reached
+ * from the Dashboard's "Finish setting up" card or when submitting something:
+ *   Data Privacy Consent → Complete Your Profile → Visit the hall to verify.
+ * Until then residents can browse (announcements, activities, lost & found);
+ * the API refuses submits for anyone not verified.
  */
 export default function AppLayout() {
   const { isLoaded, isSignedIn } = useAuth();
@@ -34,15 +34,18 @@ export default function AppLayout() {
 
   return (
     <Stack screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="(tabs)" />
+      <Stack.Screen name="verify-at-hall" options={{ presentation: "modal" }} />
+      {/* Each setup screen opens only while it's the step to do; otherwise back to the Dashboard. */}
       <Stack.Protected guard={needsConsent} redirectTo="/home">
         <Stack.Screen name="consent" />
       </Stack.Protected>
-      <Stack.Protected guard={needsProfile} redirectTo="/home">
+      <Stack.Protected guard={needsProfile} redirectTo={needsConsent ? "/consent" : "/home"}>
         <Stack.Screen name="complete-profile" />
       </Stack.Protected>
-      <Stack.Protected guard={ready} redirectTo={needsConsent ? "/consent" : "/complete-profile"}>
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="verify-at-hall" options={{ presentation: "modal" }} />
+      {/* Staff tools: only for roles with a staff permission (the API checks again). */}
+      <Stack.Protected guard={ready && me.data.isStaff}>
+        <Stack.Screen name="(staff)" />
       </Stack.Protected>
     </Stack>
   );

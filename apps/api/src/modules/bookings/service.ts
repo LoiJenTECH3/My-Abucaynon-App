@@ -1,0 +1,486 @@
+import { bookingLines, bookings, inventoryItems, notifications, settings, users, type Database, type Tx } from "@abucaynon/db";
+import {
+  BOOKING_RULES,
+  EQUIPMENT_CODES,
+  TIMEZONE,
+  type BookingDetail,
+  type BookingStatus,
+  type BookingSummary,
+  type CourtAvailability,
+  type CourtBookingCreateData,
+  type CourtSlot,
+  type EquipmentAvailability,
+  type EquipmentBookingCreateData,
+  type EquipmentCode,
+} from "@abucaynon/shared";
+import { and, asc, desc, eq, gt, inArray, like, lt, or, sql, type SQL } from "drizzle-orm";
+
+import { decodeCursor, paginate } from "../../lib/cursor";
+import { errors } from "../../lib/errors";
+import type { CurrentUser } from "../../types";
+
+const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
+
+/** Statuses that hold a court slot (the exclusion constraint uses the same list plus `blocked`). */
+const COURT_HOLDING: BookingStatus[] = ["pending", "approved", "in_use"];
+/** Statuses that hold equipment. */
+const EQUIPMENT_HOLDING: BookingStatus[] = ["pending", "approved", "picked_up"];
+
+// ── Dates (Asia/Manila calendar days) ─────────────────────────────────
+
+/** "YYYY-MM-DD" for `now` in Manila. */
+export function manilaToday(now = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: TIMEZONE, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+}
+
+/** Calendar arithmetic on "YYYY-MM-DD" strings. */
+export function addDays(date: string, days: number): string {
+  return new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY).toISOString().slice(0, 10);
+}
+
+function isRealDate(date: string): boolean {
+  const ms = Date.parse(`${date}T00:00:00Z`);
+  return Number.isFinite(ms) && new Date(ms).toISOString().slice(0, 10) === date;
+}
+
+/** The instant `hour`:00 on a Manila calendar day (Manila has no DST: always +08:00). */
+function manilaAt(date: string, hour = 0): Date {
+  return new Date(`${date}T${String(hour).padStart(2, "0")}:00:00+08:00`);
+}
+
+function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY);
+}
+
+// ── Settings ──────────────────────────────────────────────────────────
+
+export type BookingRules = {
+  minDaysAhead: number;
+  maxDaysAhead: number;
+  maxActiveCourt: number;
+  maxActiveEquipment: number;
+  courtOpenHour: number;
+  courtCloseHour: number;
+};
+
+function intSetting(value: unknown, fallback: number): number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : fallback;
+}
+
+function hourSetting(value: unknown, fallback: number): number {
+  if (typeof value !== "string" || !/^\d{2}:00$/.test(value)) return fallback;
+  const hour = Number(value.slice(0, 2));
+  return hour >= 0 && hour <= 24 ? hour : fallback;
+}
+
+/** Booking limits from the admin-editable `settings` table, with BOOKING_RULES as defaults. */
+export async function loadRules(db: Database | Tx): Promise<BookingRules> {
+  const rows = await db.select({ key: settings.key, value: settings.value }).from(settings).where(
+    or(like(settings.key, "booking.%"), eq(settings.key, "court.hours")),
+  );
+  const get = (key: string) => rows.find((r) => r.key === key)?.value;
+  const hours = get("court.hours") as { open?: unknown; close?: unknown } | undefined;
+  const open = hourSetting(hours?.open, BOOKING_RULES.courtOpenHour);
+  const close = hourSetting(hours?.close, BOOKING_RULES.courtCloseHour);
+  return {
+    minDaysAhead: intSetting(get("booking.min_days_ahead"), BOOKING_RULES.minDaysAhead),
+    maxDaysAhead: intSetting(get("booking.max_days_ahead"), BOOKING_RULES.maxDaysAhead),
+    maxActiveCourt: intSetting(get("booking.max_active_court"), BOOKING_RULES.maxActiveCourt),
+    maxActiveEquipment: intSetting(get("booking.max_active_equipment"), BOOKING_RULES.maxActiveEquipment),
+    courtOpenHour: open < close ? open : BOOKING_RULES.courtOpenHour,
+    courtCloseHour: open < close ? close : BOOKING_RULES.courtCloseHour,
+  };
+}
+
+function bookingWindow(rules: BookingRules, now = new Date()) {
+  const today = manilaToday(now);
+  return { minDate: addDays(today, rules.minDaysAhead), maxDate: addDays(today, rules.maxDaysAhead) };
+}
+
+function inWindow(date: string, window: { minDate: string; maxDate: string }) {
+  return date >= window.minDate && date <= window.maxDate;
+}
+
+// ── Court ─────────────────────────────────────────────────────────────
+
+/** The day's hourly slots with who holds each (only "yours" says it is the caller's). */
+export async function courtAvailability(db: Database, userId: string, date: string): Promise<CourtAvailability> {
+  if (!isRealDate(date)) throw errors.validation({ fields: { date: "validation.date" } });
+  const rules = await loadRules(db);
+  const window = bookingWindow(rules);
+  const bookable = inWindow(date, window);
+  const dayStart = manilaAt(date, rules.courtOpenHour);
+  const dayEnd = manilaAt(date, rules.courtCloseHour);
+
+  const rows = await db
+    .select({ userId: bookings.userId, status: bookings.status, startsAt: bookings.startsAt, endsAt: bookings.endsAt })
+    .from(bookings)
+    .where(
+      and(
+        eq(bookings.kind, "court"),
+        inArray(bookings.status, [...COURT_HOLDING, "blocked"]),
+        lt(bookings.startsAt, dayEnd),
+        gt(bookings.endsAt, dayStart),
+      ),
+    );
+
+  const slots: CourtSlot[] = [];
+  for (let hour = rules.courtOpenHour; hour < rules.courtCloseHour; hour++) {
+    const startsAt = manilaAt(date, hour);
+    const endsAt = new Date(startsAt.getTime() + HOUR);
+    const hit = rows.find((r) => r.startsAt < endsAt && r.endsAt > startsAt);
+    const state: CourtSlot["state"] = hit
+      ? hit.status === "blocked"
+        ? "blocked"
+        : hit.userId === userId
+          ? "yours"
+          : "taken"
+      : bookable
+        ? "available"
+        : "closed";
+    slots.push({ hour, startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString(), state });
+  }
+  return { date, bookable, ...window, slots };
+}
+
+function isExclusionViolation(err: unknown): boolean {
+  const pg = (err as { code?: string; cause?: { code?: string } } | null) ?? {};
+  return (pg.code ?? pg.cause?.code) === "23P01";
+}
+
+async function lockUserAndFind(tx: Tx, userId: string, idempotencyKey: string) {
+  await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for("update");
+  const [existing] = await tx
+    .select({ id: bookings.id })
+    .from(bookings)
+    .where(and(eq(bookings.userId, userId), eq(bookings.idempotencyKey, idempotencyKey)));
+  return existing?.id ?? null;
+}
+
+async function countActive(tx: Tx, userId: string, kind: "court" | "equipment") {
+  const [row] = await tx
+    .select({ n: sql<number>`count(*)::int` })
+    .from(bookings)
+    .where(
+      and(
+        eq(bookings.userId, userId),
+        eq(bookings.kind, kind),
+        inArray(bookings.status, kind === "court" ? COURT_HOLDING : EQUIPMENT_HOLDING),
+        gt(bookings.endsAt, new Date()),
+      ),
+    );
+  return row?.n ?? 0;
+}
+
+/**
+ * Books one or more consecutive court hours. The slot is held as Pending until
+ * staff decide. Overlaps are refused by the exclusion constraint (SQLSTATE
+ * 23P01 → BOOKING_CONFLICT), so two residents can never get the same hour.
+ */
+export async function createCourtBooking(
+  db: Database,
+  user: CurrentUser,
+  input: CourtBookingCreateData,
+  idempotencyKey: string,
+): Promise<{ id: string; created: boolean }> {
+  if (!isRealDate(input.date)) throw errors.validation({ fields: { date: "validation.date" } });
+  const rules = await loadRules(db);
+  if (!inWindow(input.date, bookingWindow(rules))) {
+    throw errors.validation({ fields: { date: "validation.bookingWindow" } });
+  }
+  if (input.startHour < rules.courtOpenHour || input.startHour + input.hours > rules.courtCloseHour) {
+    throw errors.validation({ fields: { hours: "validation.bookingHours" } });
+  }
+  const startsAt = manilaAt(input.date, input.startHour);
+  const endsAt = new Date(startsAt.getTime() + input.hours * HOUR);
+
+  try {
+    return await db.transaction(async (tx) => {
+      const existing = await lockUserAndFind(tx, user.id, idempotencyKey);
+      if (existing) return { id: existing, created: false };
+      if ((await countActive(tx, user.id, "court")) >= rules.maxActiveCourt) {
+        throw errors.conflict("errors.bookingCourtLimit");
+      }
+      const [row] = await tx
+        .insert(bookings)
+        .values({ kind: "court", userId: user.id, startsAt, endsAt, purpose: input.purpose ?? null, idempotencyKey })
+        .returning({ id: bookings.id });
+      if (!row) throw new Error("booking insert returned no row");
+      return { id: row.id, created: true };
+    });
+  } catch (err) {
+    if (isExclusionViolation(err)) throw errors.bookingConflict("errors.bookingConflict");
+    throw err;
+  }
+}
+
+// ── Equipment ─────────────────────────────────────────────────────────
+
+/**
+ * For each item, the most units already held on any single day between
+ * `start` and `end` (active bookings only). Peak-per-day, not a plain sum:
+ * a Monday rental and a Friday rental don't compete with each other.
+ */
+async function peakUse(db: Database | Tx, itemIds: number[], start: Date, end: Date): Promise<Map<number, number>> {
+  const peak = new Map<number, number>();
+  if (itemIds.length === 0) return peak;
+  const rows = await db
+    .select({ itemId: bookingLines.itemId, qty: bookingLines.qty, startsAt: bookings.startsAt, endsAt: bookings.endsAt })
+    .from(bookingLines)
+    .innerJoin(bookings, eq(bookingLines.bookingId, bookings.id))
+    .where(
+      and(
+        inArray(bookingLines.itemId, itemIds),
+        eq(bookings.kind, "equipment"),
+        inArray(bookings.status, EQUIPMENT_HOLDING),
+        lt(bookings.startsAt, end),
+        gt(bookings.endsAt, start),
+      ),
+    );
+  for (let day = start.getTime(); day < end.getTime(); day += DAY) {
+    const dayEnd = day + DAY;
+    const used = new Map<number, number>();
+    for (const r of rows) {
+      if (r.startsAt.getTime() < dayEnd && r.endsAt.getTime() > day) used.set(r.itemId, (used.get(r.itemId) ?? 0) + r.qty);
+    }
+    for (const [itemId, qty] of used) peak.set(itemId, Math.max(peak.get(itemId) ?? 0, qty));
+  }
+  return peak;
+}
+
+function checkRange(from: string, to: string) {
+  if (!isRealDate(from)) throw errors.validation({ fields: { startDate: "validation.date" } });
+  if (!isRealDate(to)) throw errors.validation({ fields: { endDate: "validation.date" } });
+  const days = daysBetween(from, to) + 1;
+  if (days < 1 || days > BOOKING_RULES.maxEquipmentDays) {
+    throw errors.validation({ fields: { endDate: "validation.bookingRange" } });
+  }
+}
+
+/** How many of each item are free for the whole range (from–to, whole days). */
+export async function equipmentAvailability(db: Database, from: string, to: string): Promise<EquipmentAvailability> {
+  checkRange(from, to);
+  const rules = await loadRules(db);
+  const window = bookingWindow(rules);
+  const items = await db
+    .select({ id: inventoryItems.id, code: inventoryItems.code, totalOwned: inventoryItems.totalOwned })
+    .from(inventoryItems)
+    .where(and(eq(inventoryItems.active, true), inArray(inventoryItems.code, [...EQUIPMENT_CODES])))
+    .orderBy(asc(inventoryItems.id));
+  const peak = await peakUse(db, items.map((i) => i.id), manilaAt(from), manilaAt(addDays(to, 1)));
+  return {
+    from,
+    to,
+    bookable: inWindow(from, window),
+    ...window,
+    items: items.map((i) => ({
+      code: i.code as EquipmentCode,
+      totalOwned: i.totalOwned,
+      available: Math.max(0, i.totalOwned - (peak.get(i.id) ?? 0)),
+    })),
+  };
+}
+
+/**
+ * Rents chairs / tables / tents for whole days. Over-allocation is prevented
+ * in one transaction: the inventory rows are locked (in id order, so two
+ * bookings can't deadlock), the peak use per day is summed, and the booking
+ * is refused if any item would go over what the barangay owns.
+ */
+export async function createEquipmentBooking(
+  db: Database,
+  user: CurrentUser,
+  input: EquipmentBookingCreateData,
+  idempotencyKey: string,
+): Promise<{ id: string; created: boolean }> {
+  checkRange(input.startDate, input.endDate);
+  const rules = await loadRules(db);
+  if (!inWindow(input.startDate, bookingWindow(rules))) {
+    throw errors.validation({ fields: { startDate: "validation.bookingWindow" } });
+  }
+  const startsAt = manilaAt(input.startDate);
+  const endsAt = manilaAt(addDays(input.endDate, 1));
+
+  return db.transaction(async (tx) => {
+    const existing = await lockUserAndFind(tx, user.id, idempotencyKey);
+    if (existing) return { id: existing, created: false };
+    if ((await countActive(tx, user.id, "equipment")) >= rules.maxActiveEquipment) {
+      throw errors.conflict("errors.bookingEquipmentLimit");
+    }
+
+    const codes = input.lines.map((l) => l.itemCode);
+    const items = await tx
+      .select({ id: inventoryItems.id, code: inventoryItems.code, totalOwned: inventoryItems.totalOwned })
+      .from(inventoryItems)
+      .where(and(eq(inventoryItems.active, true), inArray(inventoryItems.code, codes)))
+      .orderBy(asc(inventoryItems.id))
+      .for("update");
+    if (items.length !== codes.length) throw errors.validation({ fields: { lines: "errors.equipmentUnavailable" } });
+
+    const peak = await peakUse(tx, items.map((i) => i.id), startsAt, endsAt);
+    const short: Record<string, number> = {};
+    for (const line of input.lines) {
+      const item = items.find((i) => i.code === line.itemCode);
+      if (!item) continue;
+      const available = Math.max(0, item.totalOwned - (peak.get(item.id) ?? 0));
+      if (line.qty > available) short[line.itemCode] = available;
+    }
+    if (Object.keys(short).length > 0) {
+      throw errors.bookingConflict("errors.equipmentNotEnough", { available: short });
+    }
+
+    const [row] = await tx
+      .insert(bookings)
+      .values({ kind: "equipment", userId: user.id, startsAt, endsAt, purpose: input.purpose ?? null, idempotencyKey })
+      .returning({ id: bookings.id });
+    if (!row) throw new Error("booking insert returned no row");
+    await tx.insert(bookingLines).values(
+      input.lines.map((line) => ({
+        bookingId: row.id,
+        itemId: items.find((i) => i.code === line.itemCode)?.id ?? 0,
+        qty: line.qty,
+      })),
+    );
+    return { id: row.id, created: true };
+  });
+}
+
+// ── The resident's bookings ───────────────────────────────────────────
+
+async function linesFor(db: Database | Tx, bookingIds: string[]) {
+  const byBooking = new Map<string, { itemCode: EquipmentCode; qty: number }[]>();
+  if (bookingIds.length === 0) return byBooking;
+  const rows = await db
+    .select({ bookingId: bookingLines.bookingId, code: inventoryItems.code, qty: bookingLines.qty })
+    .from(bookingLines)
+    .innerJoin(inventoryItems, eq(bookingLines.itemId, inventoryItems.id))
+    .where(inArray(bookingLines.bookingId, bookingIds))
+    .orderBy(asc(inventoryItems.id));
+  for (const r of rows) {
+    if (!(EQUIPMENT_CODES as readonly string[]).includes(r.code)) continue;
+    const list = byBooking.get(r.bookingId) ?? [];
+    list.push({ itemCode: r.code as EquipmentCode, qty: r.qty });
+    byBooking.set(r.bookingId, list);
+  }
+  return byBooking;
+}
+
+const summaryColumns = {
+  id: bookings.id,
+  kind: bookings.kind,
+  status: bookings.status,
+  startsAt: bookings.startsAt,
+  endsAt: bookings.endsAt,
+  createdAt: bookings.createdAt,
+};
+
+/** The caller's bookings, newest first, cursor-paginated. */
+export async function listMyBookings(db: Database, userId: string, cursor: string | undefined, limit: number) {
+  const after = decodeCursor(cursor);
+  const where: SQL[] = [eq(bookings.userId, userId)];
+  if (after) {
+    const older = or(lt(bookings.createdAt, after.at), and(eq(bookings.createdAt, after.at), lt(bookings.id, after.id)));
+    if (older) where.push(older);
+  }
+  const rows = await db
+    .select(summaryColumns)
+    .from(bookings)
+    .where(and(...where))
+    .orderBy(desc(bookings.createdAt), desc(bookings.id))
+    .limit(limit + 1);
+  const page = paginate(rows, limit, (r) => ({ at: r.createdAt, id: r.id }));
+  const lines = await linesFor(db, page.items.map((r) => r.id));
+  return {
+    items: page.items.map(
+      (r): BookingSummary => ({
+        id: r.id,
+        kind: r.kind,
+        status: r.status,
+        startsAt: r.startsAt.toISOString(),
+        endsAt: r.endsAt.toISOString(),
+        lines: lines.get(r.id) ?? [],
+        createdAt: r.createdAt.toISOString(),
+      }),
+    ),
+    nextCursor: page.nextCursor,
+  };
+}
+
+/** One of the caller's bookings. Someone else's is "not found" (no IDOR hints). */
+export async function getMyBooking(db: Database | Tx, userId: string, bookingId: string): Promise<BookingDetail> {
+  if (!/^[0-9a-f-]{36}$/i.test(bookingId)) throw errors.notFound();
+  const [r] = await db
+    .select({ ...summaryColumns, purpose: bookings.purpose, reason: bookings.reason })
+    .from(bookings)
+    .where(and(eq(bookings.id, bookingId), eq(bookings.userId, userId)));
+  if (!r) throw errors.notFound();
+  const lines = await linesFor(db, [r.id]);
+  const cancelBy = new Date(r.startsAt.getTime() - BOOKING_RULES.cancelHoursBefore * HOUR);
+  return {
+    id: r.id,
+    kind: r.kind,
+    status: r.status,
+    startsAt: r.startsAt.toISOString(),
+    endsAt: r.endsAt.toISOString(),
+    lines: lines.get(r.id) ?? [],
+    createdAt: r.createdAt.toISOString(),
+    purpose: r.purpose,
+    reason: r.status === "rejected" ? r.reason : null,
+    holdExpiresAt:
+      r.status === "pending" ? new Date(r.createdAt.getTime() + BOOKING_RULES.holdHours * HOUR).toISOString() : null,
+    canCancel: (r.status === "pending" || r.status === "approved") && Date.now() <= cancelBy.getTime(),
+    cancelBy: cancelBy.toISOString(),
+  };
+}
+
+/** Residents can cancel a Pending or Approved booking up to 24h before it starts. */
+export async function cancelMyBooking(db: Database, userId: string, bookingId: string): Promise<BookingDetail> {
+  if (!/^[0-9a-f-]{36}$/i.test(bookingId)) throw errors.notFound();
+  return db.transaction(async (tx) => {
+    const [row] = await tx
+      .select({ id: bookings.id, status: bookings.status, startsAt: bookings.startsAt })
+      .from(bookings)
+      .where(and(eq(bookings.id, bookingId), eq(bookings.userId, userId)))
+      .for("update");
+    if (!row) throw errors.notFound();
+    if (row.status === "cancelled") return getMyBooking(tx, userId, bookingId);
+    if (row.status !== "pending" && row.status !== "approved") throw errors.conflict("errors.bookingNotCancellable");
+    if (row.startsAt.getTime() - Date.now() < BOOKING_RULES.cancelHoursBefore * HOUR) {
+      throw errors.conflict("errors.bookingCancelTooLate");
+    }
+    await tx.update(bookings).set({ status: "cancelled", updatedAt: new Date() }).where(eq(bookings.id, row.id));
+    return getMyBooking(tx, userId, bookingId);
+  });
+}
+
+/**
+ * Pending bookings that staff haven't decided within 48h expire and release
+ * their hold. Idempotent: only rows still Pending change, so a retry is safe.
+ * Each resident gets an inbox notification.
+ */
+export async function expirePendingBookings(db: Database, now = new Date()): Promise<number> {
+  return db.transaction(async (tx) => {
+    const expired = await tx
+      .update(bookings)
+      .set({ status: "expired", updatedAt: now })
+      .where(and(eq(bookings.status, "pending"), lt(bookings.createdAt, new Date(now.getTime() - BOOKING_RULES.holdHours * HOUR))))
+      .returning({ id: bookings.id, userId: bookings.userId, kind: bookings.kind });
+    const notify = expired.filter((b): b is typeof b & { userId: string } => b.userId !== null);
+    if (notify.length > 0) {
+      await tx.insert(notifications).values(
+        notify.map((b) => ({
+          userId: b.userId,
+          type: "booking_expired",
+          entityType: "booking",
+          entityId: b.id,
+          titleKey: "notifications.types.bookingExpired.title",
+          bodyKey: "notifications.types.bookingExpired.body",
+          params: { kind: b.kind },
+          url: `/bookings/${b.id}`,
+        })),
+      );
+    }
+    return expired.length;
+  });
+}

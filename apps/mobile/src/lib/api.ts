@@ -33,6 +33,8 @@ type RequestOptions<S extends z.ZodType> = {
   /** Response schema from packages/shared. Omit only for 204 responses. */
   schema?: S;
   signal?: AbortSignal;
+  /** Extra headers, e.g. `Idempotency-Key` on create endpoints. */
+  headers?: Record<string, string>;
 };
 
 const TIMEOUT_MS = 20_000;
@@ -60,11 +62,19 @@ export function useApi() {
             Accept: "application/json",
             ...(opts.body !== undefined ? { "Content-Type": "application/json" } : {}),
             ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            ...opts.headers,
           },
           body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
           signal: controller.signal,
         });
-      } catch {
+      } catch (err) {
+        if (__DEV__) {
+          console.warn(
+            `API unreachable: ${opts.method ?? "GET"} ${apiBaseUrl()}/v1${path}. ` +
+              "Is the API running? Start it with `pnpm api` (or `pnpm dev`) from the repo root.",
+            err,
+          );
+        }
         throw new ApiError(0, "NETWORK", "errors.network");
       } finally {
         clearTimeout(timer);

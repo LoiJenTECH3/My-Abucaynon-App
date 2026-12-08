@@ -1,64 +1,64 @@
-import { lostFoundItems, type Database } from "@abucaynon/db";
-import { pageQuerySchema } from "@abucaynon/shared";
-import { and, desc, eq, ilike, lt, or, type SQL } from "drizzle-orm";
+import type { Database } from "@abucaynon/db";
+import { lostFoundCreateSchema, pageQuerySchema, photoRegisterSchema } from "@abucaynon/shared";
 import { Router } from "express";
 import { z } from "zod";
 
-import { decodeCursor, paginate } from "../../lib/cursor";
+import { errors } from "../../lib/errors";
+import type { PhotoStorage } from "../../lib/storage";
 import { parse } from "../../lib/validate";
-import { requirePermission } from "../../middleware/auth";
+import { currentUser, requirePermission } from "../../middleware/auth";
+import * as service from "./service";
 
 const querySchema = z.object({
   type: z.enum(["lost", "found"]).optional(),
   q: z.string().trim().max(80).optional(),
 });
+/** Route param as a plain string (middleware before the handler widens Express's param type). */
+const idParam = (value: unknown) => (typeof value === "string" ? value : "");
+const idempotencyKeySchema = z.string().trim().min(8).max(100);
 
 /**
- * Read-only board of open posts (Sprint 10 adds posting, claims and moderation).
- * Never returns the poster's identity or contact details.
+ * Lost & Found (SPEC §3C). Anyone signed in can browse Open posts; posting is
+ * open 24/7 for verified residents (`lostfound.post`). Responses never include
+ * the poster's identity or contact details. Claims come in Sprint 10.
  */
-export function lostFoundRoutes(db: Database) {
+export function lostFoundRoutes(db: Database, storage: PhotoStorage) {
   const router = Router();
   router.use(requirePermission("lostfound.read"));
 
   router.get("/", async (req, res) => {
     const { cursor, limit } = parse(pageQuerySchema, req.query);
     const { type, q } = parse(querySchema, req.query);
-    const after = decodeCursor(cursor);
-    const where: SQL[] = [eq(lostFoundItems.status, "open")];
-    if (type) where.push(eq(lostFoundItems.type, type));
-    if (q) {
-      const term = `%${q.replace(/[%_\\]/g, (c) => `\\${c}`)}%`;
-      const match = or(ilike(lostFoundItems.title, term), ilike(lostFoundItems.description, term));
-      if (match) where.push(match);
-    }
-    if (after) {
-      const older = or(
-        lt(lostFoundItems.createdAt, after.at),
-        and(eq(lostFoundItems.createdAt, after.at), lt(lostFoundItems.id, after.id)),
-      );
-      if (older) where.push(older);
-    }
-    const rows = await db
-      .select({
-        id: lostFoundItems.id,
-        type: lostFoundItems.type,
-        title: lostFoundItems.title,
-        description: lostFoundItems.description,
-        category: lostFoundItems.category,
-        locationText: lostFoundItems.locationText,
-        happenedOn: lostFoundItems.happenedOn,
-        createdAt: lostFoundItems.createdAt,
-      })
-      .from(lostFoundItems)
-      .where(and(...where))
-      .orderBy(desc(lostFoundItems.createdAt), desc(lostFoundItems.id))
-      .limit(limit + 1);
-    const page = paginate(rows, limit, (r) => ({ at: r.createdAt, id: r.id }));
-    res.json({
-      items: page.items.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() })),
-      nextCursor: page.nextCursor,
-    });
+    res.json(await service.listBoard(db, storage, { cursor, limit, type, text: q }));
+  });
+
+  router.get("/mine", requirePermission("lostfound.post"), async (req, res) => {
+    const { cursor, limit } = parse(pageQuerySchema, req.query);
+    res.json(await service.listMine(db, storage, currentUser(req).id, cursor, limit));
+  });
+
+  router.post("/", requirePermission("lostfound.post"), async (req, res) => {
+    const key = idempotencyKeySchema.safeParse(req.header("idempotency-key"));
+    if (!key.success) throw errors.validation({ fields: { "Idempotency-Key": "validation.required" } });
+    const input = parse(lostFoundCreateSchema, req.body);
+    const user = currentUser(req);
+    const result = await service.createPost(db, user, input, key.data);
+    res.status(result.created ? 201 : 200).json(await service.getPost(db, storage, user.id, result.id));
+  });
+
+  router.get("/:id", async (req, res) => {
+    res.json(await service.getPost(db, storage, currentUser(req).id, idParam(req.params.id)));
+  });
+
+  router.post("/:id/photos/upload-auth", requirePermission("lostfound.post"), async (req, res) => {
+    res.json(await service.photoUploadAuth(db, storage, currentUser(req).id, idParam(req.params.id)));
+  });
+
+  router.post("/:id/photos", requirePermission("lostfound.post"), async (req, res) => {
+    const { fileId } = parse(photoRegisterSchema, req.body);
+    const user = currentUser(req);
+    await service.registerPhoto(db, storage, user.id, idParam(req.params.id), fileId);
+    res.status(201).json(await service.getPost(db, storage, user.id, idParam(req.params.id)));
   });
 
   return router;

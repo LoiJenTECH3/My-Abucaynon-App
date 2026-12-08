@@ -4,7 +4,7 @@
   "private": true,
   "packageManager": "pnpm@12.26.0",
   "scripts": {
-    "start": "pnpm --filter mobile start",
+    "start": "turbo run dev",
     "mobile": "pnpm --filter mobile start",
     "api": "pnpm --filter api dev",
     "dev": "turbo run dev",

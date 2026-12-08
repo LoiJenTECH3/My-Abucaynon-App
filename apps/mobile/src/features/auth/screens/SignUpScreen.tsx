@@ -10,7 +10,7 @@ import { Text, TextInput, View } from "react-native";
 
 import { useSessionPrefs } from "@/stores/session";
 
-import { clerkErrorKey } from "../clerk";
+import { clerkErrorKey, clerkErrorParams } from "../clerk";
 import { AuthScreen } from "../components/AuthScreen";
 import { AuthTextField } from "../components/AuthTextField";
 import { PrimaryButton } from "../components/PrimaryButton";
@@ -30,6 +30,7 @@ export function SignUpScreen() {
   const { signUp, fetchStatus } = useSignUp();
   const setRememberMe = useSessionPrefs((s) => s.setRememberMe);
   const [errorKey, setErrorKey] = useState<string | null>(null);
+  const [errorParams, setErrorParams] = useState<Record<string, number>>({});
   const refs = useRef<Partial<Record<Field, ComponentRef<typeof TextInput> | null>>>({});
   const busy = fetchStatus === "fetching";
 
@@ -54,11 +55,13 @@ export function SignUpScreen() {
     });
     if (created.error) {
       setErrorKey(clerkErrorKey(created.error));
+      setErrorParams(clerkErrorParams(created.error));
       return;
     }
     const sent = await signUp.verifications.sendEmailCode();
     if (sent.error) {
       setErrorKey(clerkErrorKey(sent.error));
+      setErrorParams(clerkErrorParams(sent.error));
       return;
     }
     setRememberMe(true);
@@ -163,7 +166,7 @@ export function SignUpScreen() {
           accessibilityLiveRegion="polite"
           className="mt-[8px] font-inter-semibold text-[17px] leading-[24px] text-error"
         >
-          {t(errorKey)}
+          {t(errorKey, errorParams)}
         </Text>
       ) : null}
       {errorKey === "authErrors.accountExists" ? (

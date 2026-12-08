@@ -88,7 +88,7 @@ export function SignInScreen() {
     >
       <View className="items-center">
         <Image
-          source={authImages.logo}
+          source={authImages.logoSmall}
           style={{ width: 116, height: 116, marginTop: 3 }}
           contentFit="contain"
           accessibilityLabel={t("splash.logoLabel")}

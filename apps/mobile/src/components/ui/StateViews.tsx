@@ -1,14 +1,15 @@
 import { router, useCanGoBack } from "expo-router";
 import { ArrowLeft, CircleAlert, Inbox, RotateCcw, RotateCw, type LucideIcon } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
-import { ActivityIndicator, Text, View } from "react-native";
+import { Text, View } from "react-native";
 
 import { restartApp } from "@/lib/restart";
 import { colors, radii, spacing, typography } from "@/theme";
 
 import { Button } from "./Button";
+import { DEVELOPER_LOGO, Spinner } from "./Spinner";
 
-/** Spinner with a spoken label (polite live region). */
+/** The splash-style spinner (with the developer logo) and a spoken label (polite live region). */
 export function LoadingState({ label, fullScreen = false }: { label?: string; fullScreen?: boolean }) {
   const { t } = useTranslation();
   const text = label ?? t("states.loading");
@@ -26,7 +27,7 @@ export function LoadingState({ label, fullScreen = false }: { label?: string; fu
         ...(fullScreen ? { flex: 1, backgroundColor: colors.surface } : {}),
       }}
     >
-      <ActivityIndicator size="large" color={colors.primary} />
+      <Spinner size={64} stroke={5} logo={DEVELOPER_LOGO} />
       <Text style={[typography.body, { color: colors["text-secondary"] }]}>{text}</Text>
     </View>
   );

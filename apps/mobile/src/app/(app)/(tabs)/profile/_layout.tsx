@@ -14,7 +14,7 @@ export default function ProfileStack() {
       }}
     >
       <Stack.Screen name="index" options={{ headerShown: false }} />
-      <Stack.Screen name="privacy" options={{ title: t("profile.privacy") }} />
+      <Stack.Screen name="privacy" options={{ title: t("privacyPolicy.title") }} />
     </Stack>
   );
 }

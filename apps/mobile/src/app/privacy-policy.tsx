@@ -8,7 +8,7 @@ export default function PrivacyPolicyRoute() {
   const { t } = useTranslation();
   return (
     <>
-      <Stack.Screen options={{ headerShown: true, title: t("signUp.privacy"), headerBackTitle: t("common.back") }} />
+      <Stack.Screen options={{ headerShown: true, title: t("privacyPolicy.title"), headerBackTitle: t("common.back") }} />
       <PrivacyPolicyScreen />
     </>
   );

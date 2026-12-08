@@ -19,7 +19,7 @@ export function WelcomeScreen() {
   const { t } = useTranslation();
   const { width } = useWindowDimensions();
 
-  // welcome-family.png is 1210×1140; the feature slides use the same shape.
+  // welcome-family.jpg is 1210×1140; the feature slides use the same shape.
   const slides: CarouselSlide[] = [
     {
       key: "family",
@@ -83,7 +83,9 @@ export function WelcomeScreen() {
         className="mt-[18px]"
         height={72}
         label={t("welcome.getStarted")}
-        onPress={() => router.push("/sign-up")}
+        // Splash → Welcome → Clerk Log In (design/Authentication-Flow.png).
+        // New residents reach Sign Up from the "Sign Up" link on Log In.
+        onPress={() => router.push("/sign-in")}
         trailingIcon={<ArrowRight size={31} color="#FFFFFF" strokeWidth={2.4} />}
       />
     </AuthScreen>

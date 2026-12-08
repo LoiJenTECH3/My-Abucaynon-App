@@ -1,3 +1,4 @@
+import { startTransition } from "react";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
@@ -13,13 +14,24 @@ type LanguageState = {
   setLanguage: (language: AppLanguage) => void;
 };
 
+/**
+ * Switching language re-renders every screen that shows text, including the
+ * tabs kept alive in the background. Doing it as a transition lets React keep
+ * taps and the tapped choice responsive while the rest re-renders.
+ */
+export function changeLanguageSmoothly(language: AppLanguage) {
+  startTransition(() => {
+    void i18n.changeLanguage(language);
+  });
+}
+
 export const useLanguageStore = create<LanguageState>()(
   persist(
     (set) => ({
       language: null,
       setLanguage: (language) => {
-        void i18n.changeLanguage(language);
         set({ language });
+        changeLanguageSmoothly(language);
       },
     }),
     {

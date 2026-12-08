@@ -77,10 +77,11 @@ How to use: when an item is done (merged, CI green, QA-checked), change `- [ ]` 
 - [x] Complete profile screen + `PUT /v1/me/profile` + `GET /v1/puroks` (2026-12-08, not yet committed)
 - [x] Route guard: onboarding → consent → profile → home (2026-12-08, not yet committed)
 - [x] Pending-verification banner + "Visit the hall to verify" screen (2026-12-08, not yet committed)
-- [ ] `useCan(permission)` hook; staff area hidden for non-staff (hook done in `features/me/api.ts`; `(staff)` area not built yet)
+- [x] `useCan(permission)` hook; staff area hidden for non-staff: role-gated `(staff)` group + `GET /v1/staff/summary` (2026-12-08, not yet committed)
 - [x] Language picker on first launch (persisted)
-- [ ] Clerk `user.deleted` webhook (scrub PII, revoke tokens)
-- [ ] Tests: permission matrix, consent gate, webhook signature (permission + consent-gate tests done; webhook test waits on the webhook)
+- [x] Clerk `user.created` webhook → Inngest `sync-clerk-user` job → upsert into `users` (dev mode, no Inngest keys) (2026-12-08, not yet committed)
+- [x] Clerk `user.updated` + `user.deleted` webhooks → Inngest `sync-clerk-user` / `delete-clerk-user` jobs: profile, inbox and reminders erased, records kept under the pseudonymous id, audited; device tokens still to revoke once Sprint 3 adds them (2026-12-08, not yet committed)
+- [x] Tests: permission matrix, consent gate, webhook signature (2026-12-08, not yet committed)
 - [ ] QA checklist passed (iOS + Android)
 
 ## Sprint 2: Verification, audit, design system
@@ -111,14 +112,14 @@ How to use: when an item is done (merged, CI green, QA-checked), change `- [ ]` 
 
 ## Sprint 4: Requests (resident side)
 
-- [ ] Document types catalog with `required_fields` definitions
-- [ ] Reference number generator `ABC-YYYY-NNNNNN`
-- [ ] One-open-request-per-type rule (partial unique index)
+- [x] Document types catalog with `required_fields` definitions
+- [x] Reference number generator `ABC-YYYY-NNNNNN`
+- [x] One-open-request-per-type rule (partial unique index)
 - [ ] Idempotency-Key middleware
-- [ ] Dynamic request form (purpose + type-specific fields)
-- [ ] Submit → reference number confirmation
-- [ ] My Requests list
-- [ ] Request detail: status timeline + QR code
+- [x] Dynamic request form (purpose + type-specific fields)
+- [x] Submit → reference number confirmation
+- [x] My Requests list
+- [x] Request detail: status timeline + QR code
 - [ ] Needs Info: edit and resubmit
 - [ ] QA checklist passed
 
@@ -135,11 +136,11 @@ How to use: when an item is done (merged, CI green, QA-checked), change `- [ ]` 
 
 ## Sprint 6: Reports (resident side)
 
-- [ ] Report form: category, description, purok, landmark, hide-identity toggle
-- [ ] Optional map pin (`expo-location` + `react-native-maps`)
-- [ ] Up to 3 photos, compressed; retry on failed uploads
-- [ ] Rate limit 5 reports/day (Upstash); flagged users blocked
-- [ ] My Reports list + report detail (timeline, public remarks)
+- [x] Report form: category, description, purok, landmark, hide-identity toggle
+- [x] Optional map pin (`expo-location` + `react-native-maps`)
+- [x] Up to 3 photos, compressed; retry on failed uploads
+- [x] Rate limit 5 reports/day; flagged users blocked (enforced in Postgres under a row lock instead of Upstash, which isn't set up yet)
+- [ ] My Reports list + report detail (timeline, public remarks): list, detail and timeline done; public remarks wait for Sprint 7
 - [ ] QA checklist passed
 
 ## Sprint 7: Reports (staff and officials)
@@ -157,26 +158,26 @@ How to use: when an item is done (merged, CI green, QA-checked), change `- [ ]` 
 
 ## Sprint 8: Court bookings
 
-- [ ] Migration: `btree_gist` + court exclusion constraint (incl. blocked periods)
-- [ ] Map conflict error (23P01) to `BOOKING_CONFLICT`
-- [ ] `GET /v1/court/availability`
+- [x] Migration: `btree_gist` + court exclusion constraint (incl. blocked periods)
+- [x] Map conflict error (23P01) to `BOOKING_CONFLICT`
+- [x] `GET /v1/court/availability` (served at `/v1/bookings/court/availability`)
 - [ ] Calendar: month view → day view with hourly slots (6:00–22:00)
-- [ ] Select consecutive slots + booking form
-- [ ] Settings-driven limits (1–60 days ahead, max 2 active, hours)
+- [x] Select consecutive slots + booking form
+- [x] Settings-driven limits (1–60 days ahead, max 2 active, hours)
 - [ ] Staff block dates / slots
-- [ ] Test: 50 concurrent bookings for one slot → exactly 1 succeeds
+- [x] Test: 50 concurrent bookings for one slot → exactly 1 succeeds
 - [ ] QA checklist passed
 
 ## Sprint 9: Equipment, holds, booking staff tools
 
 - [ ] Inventory CRUD (staff)
-- [ ] Equipment booking: date range + item lines
-- [ ] Allocation with row locks (no over-allocation)
-- [ ] Pending holds inventory; 48h auto-expire job (advisory lock)
-- [ ] Resident cancel (≥24h before start)
-- [ ] My Bookings list + booking detail
+- [x] Equipment booking: date range + item lines
+- [x] Allocation with row locks (no over-allocation)
+- [x] Pending holds inventory; 48h auto-expire job (Inngest singleton instead of an advisory lock, per AGENTS.md)
+- [x] Resident cancel (≥24h before start)
+- [x] My Bookings list + booking detail
 - [ ] Staff bookings calendar: approve / reject / picked up / returned / completed
-- [ ] Test: concurrent over-allocation, 48h expiry
+- [x] Test: concurrent over-allocation, 48h expiry
 - [ ] Maestro flow 5 (book court / rent equipment)
 - [ ] QA checklist passed
 
@@ -185,7 +186,7 @@ How to use: when an item is done (merged, CI green, QA-checked), change `- [ ]` 
 ### Lost & Found
 
 - [ ] Board with Lost/Found tabs, search, category/date filters
-- [ ] Post item (one photo)
+- [x] Post item (one photo)
 - [ ] "This is mine" claim → staff queue → Returned (no PII shared)
 - [ ] Moderation: hide/remove with reason
 - [ ] Daily job: warn at 27 days, archive at 30, delete photos 90 days after archive

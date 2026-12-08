@@ -1,17 +1,21 @@
 import type { ActiveItem } from "@abucaynon/shared";
 import { router } from "expo-router";
-import { CalendarDays, ChevronRight, FileText, Tent, TriangleAlert, type LucideIcon } from "lucide-react-native";
+import { ChevronRight, FileText, Tent, TriangleAlert } from "lucide-react-native";
+import type { ComponentType } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, Text, View } from "react-native";
 
+import { CourtIcon } from "@/components/icons/CourtIcon";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { formatDate } from "@/lib/format";
 import { colors, radii, spacing, typography } from "@/theme";
 
-const ICON: Record<ActiveItem["kind"], { icon: LucideIcon; color: string; tint: string }> = {
+type IconComponent = ComponentType<{ size?: number; color?: string; strokeWidth?: number }>;
+
+const ICON: Record<ActiveItem["kind"], { icon: IconComponent; color: string; tint: string }> = {
   request: { icon: FileText, color: "#1557B0", tint: "#E8F0FC" },
   report: { icon: TriangleAlert, color: "#A15C00", tint: "#FFF4DC" },
-  court_booking: { icon: CalendarDays, color: "#00695C", tint: "#E0F2F1" },
+  court_booking: { icon: CourtIcon, color: "#00695C", tint: "#E0F2F1" },
   equipment_booking: { icon: Tent, color: "#00695C", tint: "#E0F2F1" },
 };
 
@@ -37,7 +41,13 @@ export function ActiveTransactionCard({ item }: { item: ActiveItem }) {
       accessibilityRole="button"
       accessibilityLabel={[title, item.referenceNo, dateLabel, status].filter(Boolean).join(". ")}
       accessibilityHint={t("activeItems.viewDetails")}
-      onPress={() => router.push({ pathname: "/services/items/[kind]/[id]", params: { kind: item.kind, id: item.id } })}
+      onPress={() =>
+        item.kind === "report"
+          ? router.push({ pathname: "/services/reports/[id]", params: { id: item.id } })
+          : item.kind === "request"
+            ? router.push({ pathname: "/services/requests/[id]", params: { id: item.id } })
+            : router.push({ pathname: "/services/bookings/[id]", params: { id: item.id } })
+      }
       cssInterop={false}
       style={({ pressed }) => ({
         flexDirection: "row",
@@ -68,8 +78,11 @@ export function ActiveTransactionCard({ item }: { item: ActiveItem }) {
         ) : (
           <StatusBadge kind="booking" status={item.status} />
         )}
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 2, marginTop: 2 }}>
+          <Text style={[typography.label, { color: colors.primary }]}>{t("activeItems.viewDetails")}</Text>
+          <ChevronRight size={20} color={colors.primary} />
+        </View>
       </View>
-      <ChevronRight size={24} color={colors["text-secondary"]} />
     </Pressable>
   );
 }

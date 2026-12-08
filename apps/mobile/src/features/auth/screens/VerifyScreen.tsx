@@ -14,7 +14,7 @@ import { PrimaryButton } from "../components/PrimaryButton";
 import { TextLink } from "../components/TextLink";
 
 const CODE_LENGTH = 6;
-const RESEND_SECONDS = 30;
+const RESEND_SECONDS = 60;
 const EMPTY = Array.from({ length: CODE_LENGTH }, () => "");
 
 export type VerifyMode = "sign-up" | "mfa" | "reset";

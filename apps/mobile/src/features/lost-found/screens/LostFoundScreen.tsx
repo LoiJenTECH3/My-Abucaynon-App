@@ -1,24 +1,25 @@
-import type { LostFoundItem } from "@abucaynon/shared";
-import { Calendar, MapPin, Search } from "lucide-react-native";
-import { useEffect, useState } from "react";
+import { router } from "expo-router";
+import { Plus, Search, X } from "lucide-react-native";
+import { useEffect, useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
-import { Text, View } from "react-native";
+import { Pressable, TextInput, View } from "react-native";
 
-import { Button } from "@/components/ui/Button";
 import { ConfirmationDialog } from "@/components/ui/ConfirmationDialog";
 import { FilterChips } from "@/components/ui/FilterChips";
-import { FormField } from "@/components/ui/FormField";
 import { InfiniteList } from "@/components/ui/InfiniteList";
+import { FAB_CLEARANCE, FloatingActionButton } from "@/components/ui/FloatingActionButton";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { EmptyState } from "@/components/ui/StateViews";
-import { StatusChip } from "@/components/ui/StatusChip";
+import { useCan } from "@/features/me/api";
+import { OpenAllDayNote } from "@/features/services/components/OpenAllDayNote";
 import { useProtectedAction } from "@/features/services/useProtectedAction";
-import { formatDate } from "@/lib/format";
 import { useRefreshOnFocus } from "@/lib/useRefreshOnFocus";
 import { colors, radii, spacing, typography } from "@/theme";
 
-import { useLostFound } from "../api";
+import { useLostFound, useMyLostFound } from "../api";
+import { LostFoundCard } from "../components/LostFoundCard";
 
-type Filter = "all" | "lost" | "found";
+type Filter = "all" | "lost" | "found" | "mine";
 
 function useDebounced(value: string, ms = 400) {
   const [debounced, setDebounced] = useState(value);
@@ -29,101 +30,150 @@ function useDebounced(value: string, ms = 400) {
   return debounced;
 }
 
-function ItemCard({ item, onClaim }: { item: LostFoundItem; onClaim: () => void }) {
+/**
+ * Lost & Found board. Browsing is open to every resident; verified residents
+ * can post 24/7. Items are always handed over at the hall, so no contact
+ * details are ever shown here.
+ */
+export function LostFoundScreen() {
   const { t } = useTranslation();
-  return (
-    <View
-      style={{
-        gap: spacing.xs + 2,
-        padding: spacing.md,
-        borderRadius: radii.lg,
-        backgroundColor: colors.background,
-        borderWidth: 1,
-        borderColor: colors.border,
-      }}
-    >
-      <StatusChip
-        tone={item.type === "found" ? "success" : "warning"}
-        icon={Search}
-        label={t(`lostFound.${item.type}`)}
+  const canPost = useCan("lostfound.post");
+  const [filter, setFilter] = useState<Filter>("all");
+  const [search, setSearch] = useState("");
+  const q = useDebounced(search);
+  const postGuard = useProtectedAction("lostfound.post");
+  const [forbidden, setForbidden] = useState(false);
+
+  const header = (
+    <View style={{ gap: spacing.sm + 4 }}>
+      <SegmentedControl
+        label={t("lostFound.filterLabel")}
+        value={filter === "mine" ? "all" : filter}
+        onChange={setFilter}
+        options={[
+          { value: "all", label: t("common.all") },
+          { value: "lost", label: t("lostFound.lost") },
+          { value: "found", label: t("lostFound.found") },
+        ]}
       />
-      <Text style={[typography.sectionTitle, { color: colors.navy }]}>{item.title}</Text>
-      <Text style={[typography.body, { color: colors["text-primary"] }]}>{item.description}</Text>
-      <View style={{ flexDirection: "row", gap: spacing.sm, alignItems: "center" }}>
-        <MapPin size={18} color={colors.primary} />
-        <Text style={[typography.caption, { color: colors["text-primary"], flex: 1 }]}>{item.locationText}</Text>
-      </View>
-      <View style={{ flexDirection: "row", gap: spacing.sm, alignItems: "center" }}>
-        <Calendar size={18} color={colors.primary} />
-        <Text style={[typography.caption, { color: colors["text-primary"], flex: 1 }]}>
-          {formatDate(`${item.happenedOn}T00:00:00+08:00`)}
-        </Text>
-      </View>
-      {item.type === "found" ? <Button variant="secondary" label={t("lostFound.claim")} onPress={onClaim} /> : null}
+      {filter !== "mine" ? <SearchBar value={search} onChange={setSearch} /> : null}
+      {canPost ? (
+        <FilterChips
+          label={t("lostFound.showLabel")}
+          value={filter === "mine" ? "mine" : "board"}
+          onChange={(next) => setFilter(next === "mine" ? "mine" : "all")}
+          options={[
+            { value: "board", label: t("lostFound.board") },
+            { value: "mine", label: t("lostFound.mine") },
+          ]}
+        />
+      ) : null}
+      <OpenAllDayNote bodyKey="lostFound.openAllDayBody" />
+    </View>
+  );
+
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.surface }}>
+      {filter === "mine" ? (
+        <MineList header={header} />
+      ) : (
+        <BoardList header={header} type={filter === "all" ? null : filter} q={q} />
+      )}
+      <FloatingActionButton
+        icon={Plus}
+        label={t("lostFound.postShort")}
+        onPress={() => postGuard(() => router.push("/services/lost-found/new"), () => setForbidden(true))}
+      />
+      <ConfirmationDialog
+        visible={forbidden}
+        title={t("services.forbiddenTitle")}
+        message={t("errors.forbidden")}
+        confirmLabel={t("common.ok")}
+        cancelLabel={t("common.close")}
+        onConfirm={() => setForbidden(false)}
+        onCancel={() => setForbidden(false)}
+      />
     </View>
   );
 }
 
-/**
- * Lost & Found board. Browsing is open to every resident; posting and claiming
- * need verification and arrive with Sprint 10. Claims are staff-mediated, so no
- * contact details are ever shown here.
- */
-export function LostFoundScreen() {
+function BoardList({ header, type, q }: { header: ReactElement; type: "lost" | "found" | null; q: string }) {
   const { t } = useTranslation();
-  const [filter, setFilter] = useState<Filter>("all");
-  const [search, setSearch] = useState("");
-  const q = useDebounced(search);
-  const query = useLostFound(filter === "all" ? null : filter, q);
-  const postGuard = useProtectedAction("lostfound.post");
-  const claimGuard = useProtectedAction("lostfound.claim");
-  const [notice, setNotice] = useState<"soon" | "forbidden" | null>(null);
+  const query = useLostFound(type, q);
   useRefreshOnFocus(query.refetch);
-
   return (
-    <View style={{ flex: 1, backgroundColor: colors.surface }}>
-      <InfiniteList
-        query={query}
-        header={
-          <View style={{ gap: spacing.sm }}>
-            <FormField
-              label={t("lostFound.searchLabel")}
-              value={search}
-              onChangeText={setSearch}
-              placeholder={t("lostFound.searchPlaceholder")}
-              returnKeyType="search"
-              autoCorrect={false}
-            />
-            <FilterChips
-              label={t("lostFound.filterLabel")}
-              value={filter}
-              onChange={setFilter}
-              options={[
-                { value: "all", label: t("common.all") },
-                { value: "lost", label: t("lostFound.lost") },
-                { value: "found", label: t("lostFound.found") },
-              ]}
-            />
-            <Button
-              label={t("lostFound.post")}
-              onPress={() => postGuard(() => setNotice("soon"), () => setNotice("forbidden"))}
-            />
-          </View>
-        }
-        renderItem={(item) => (
-          <ItemCard item={item} onClaim={() => claimGuard(() => setNotice("soon"), () => setNotice("forbidden"))} />
-        )}
-        empty={<EmptyState icon={Search} title={q ? t("lostFound.noMatches") : t("lostFound.empty")} />}
+    <InfiniteList
+      query={query}
+      header={header}
+      columns={2}
+      bottomInset={FAB_CLEARANCE}
+      renderItem={(item) => <LostFoundCard item={item} />}
+      empty={<EmptyState icon={Search} title={q ? t("lostFound.noMatches") : t("lostFound.empty")} />}
+    />
+  );
+}
+
+function MineList({ header }: { header: ReactElement }) {
+  const { t } = useTranslation();
+  const query = useMyLostFound(true);
+  useRefreshOnFocus(query.refetch);
+  return (
+    <InfiniteList
+      query={query}
+      header={header}
+      columns={2}
+      bottomInset={FAB_CLEARANCE}
+      renderItem={(item) => <LostFoundCard item={item} status={item.status} />}
+      empty={<EmptyState icon={Search} title={t("lostFound.mineEmpty")} body={t("lostFound.mineEmptyBody")} />}
+    />
+  );
+}
+
+/** Search box with a magnifier icon and a clear button (label kept for screen readers). */
+function SearchBar({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const { t } = useTranslation();
+  return (
+    <View
+      style={{
+        minHeight: 56,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: spacing.sm,
+        paddingLeft: spacing.md,
+        borderRadius: radii.lg,
+        borderWidth: 1.5,
+        borderColor: colors["field-border"],
+        backgroundColor: colors.background,
+      }}
+    >
+      <Search size={22} color={colors.navy} />
+      <TextInput
+        accessibilityLabel={t("lostFound.searchLabel")}
+        value={value}
+        onChangeText={onChange}
+        placeholder={t("lostFound.searchPlaceholder")}
+        placeholderTextColor={colors.placeholder}
+        returnKeyType="search"
+        autoCorrect={false}
+        style={[typography.body, { flex: 1, minHeight: 52, color: colors["text-primary"] }]}
       />
-      <ConfirmationDialog
-        visible={notice !== null}
-        title={notice === "forbidden" ? t("services.forbiddenTitle") : t("services.comingSoonTitle")}
-        message={notice === "forbidden" ? t("errors.forbidden") : t("lostFound.comingSoonBody")}
-        confirmLabel={t("common.ok")}
-        cancelLabel={t("common.close")}
-        onConfirm={() => setNotice(null)}
-        onCancel={() => setNotice(null)}
-      />
+      {value ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t("lostFound.clearSearch")}
+          onPress={() => onChange("")}
+          cssInterop={false}
+          style={({ pressed }) => ({
+            width: 48,
+            height: 48,
+            alignItems: "center",
+            justifyContent: "center",
+            opacity: pressed ? 0.6 : 1,
+          })}
+        >
+          <X size={20} color={colors["text-secondary"]} />
+        </Pressable>
+      ) : null}
     </View>
   );
 }

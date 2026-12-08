@@ -2,11 +2,11 @@ import type { Database } from "@abucaynon/db";
 import { consentInputSchema, localeInputSchema, profileInputSchema } from "@abucaynon/shared";
 import { Router } from "express";
 
-import { currentUser } from "../../middleware/auth";
+import { currentUser, type AuthAdapter } from "../../middleware/auth";
 import { parse } from "../../lib/validate";
 import * as service from "./service";
 
-export function meRoutes(db: Database) {
+export function meRoutes(db: Database, auth: Pick<AuthAdapter, "getEmail">) {
   const router = Router();
 
   router.get("/", async (req, res) => {
@@ -24,7 +24,11 @@ export function meRoutes(db: Database) {
     const user = currentUser(req);
     const data = parse(profileInputSchema, req.body);
     await service.saveProfile(db, user.id, data);
-    res.json(await service.getMe(db, user));
+    // The app may have just added and verified an email in Clerk on this screen.
+    // Copy Clerk's primary email now instead of waiting for the user.updated webhook.
+    const email = await auth.getEmail(user.clerkUserId).catch(() => null);
+    if (email && email !== user.email) await service.setEmail(db, user.id, email);
+    res.json(await service.getMe(db, { ...user, email: email ?? user.email }));
   });
 
   router.patch("/locale", async (req, res) => {

@@ -11,6 +11,11 @@ const envSchema = z.object({
   /** Clerk publishable key; the API accepts the app's EXPO_PUBLIC_ name as a fallback. */
   CLERK_PUBLISHABLE_KEY: z.string().min(1).optional(),
   EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY: z.string().min(1).optional(),
+  /** Signing secret of the Clerk webhook endpoint (Dashboard → Webhooks). */
+  CLERK_WEBHOOK_SIGNING_SECRET: z
+    .string()
+    .optional()
+    .transform((v) => v || undefined),
   PORT: z.coerce.number().int().default(4000),
   CORS_ORIGINS: z.string().default(""),
   LOG_LEVEL: z.string().default("info"),
