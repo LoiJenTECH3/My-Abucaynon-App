@@ -4,7 +4,7 @@ import { DEVELOPER_LOGO } from "@/components/ui/Spinner";
 // design/Barangay-91-Abucay-Logo.png). Swap for final artwork when available.
 export const authImages = {
   logo: require("@/assets/images/auth/logo.png"),
-  // 360px copy for small spots (Log In 116pt, Home header 60pt): far less to decode.
+  // 360px copy for small spots (Log In 116pt): far less to decode.
   logoSmall: require("@/assets/images/auth/logo-small.png"),
   welcomeFamily: require("@/assets/images/auth/welcome-family.jpg"),
   // Splash background with the seal, text, spinner and status bar painted out.

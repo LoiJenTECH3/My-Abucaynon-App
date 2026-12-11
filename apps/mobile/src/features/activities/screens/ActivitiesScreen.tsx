@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { FlatList, RefreshControl, Text, View } from "react-native";
 
+import { useSideGutters } from "@/lib/layout";
 import { FilterChips } from "@/components/ui/FilterChips";
 import { InfiniteList } from "@/components/ui/InfiniteList";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/StateViews";
@@ -29,6 +30,7 @@ function byDay(items: Activity[]) {
 
 export function ActivitiesScreen() {
   const { t } = useTranslation();
+  const gutters = useSideGutters();
   const [view, setView] = useState<ViewMode>("list");
   const query = useActivities();
   useRefreshOnFocus(query.refetch);
@@ -58,9 +60,12 @@ export function ActivitiesScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.surface }}>
       <FlatList
+        // iOS: inset the content above the floating native tab bar so the last rows
+        // can scroll clear of it (Android already lays out content above the bar).
+        contentInsetAdjustmentBehavior="automatic"
         data={days}
         keyExtractor={(d) => d.id}
-        contentContainerStyle={{ padding: spacing.screenX, gap: spacing.md, paddingBottom: spacing.xl }}
+        contentContainerStyle={{ paddingTop: spacing.screenX, ...gutters, gap: spacing.md, paddingBottom: spacing.xl }}
         ListHeaderComponent={toggle}
         ListEmptyComponent={
           query.isPending ? (

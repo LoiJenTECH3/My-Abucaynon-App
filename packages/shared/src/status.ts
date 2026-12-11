@@ -32,6 +32,28 @@ export const BOOKING_STATUSES = [
 ] as const;
 export type BookingStatus = (typeof BOOKING_STATUSES)[number];
 
+/*
+ * Reservation → Booked (resident view of a booking):
+ *   pending, unpaid  → "Reserved": slot held; pay at the hall within 48h or it expires.
+ *   pending, paid    → "Paid": staff confirmed payment at the hall; waiting for approval.
+ *   approved (+ later) → "Booked".
+ * Payment is a timestamp on the booking (paid_at), not a status, so the court
+ * exclusion constraint and the transition table stay as they are. Staff may approve
+ * only a paid booking. No amounts are stored (SPEC: no fee fields).
+ */
+export const BOOKING_DISPLAY_STATUSES = [...BOOKING_STATUSES, "paid"] as const;
+export type BookingDisplayStatus = (typeof BOOKING_DISPLAY_STATUSES)[number];
+
+export function bookingDisplayStatus(status: BookingStatus, paid: boolean): BookingDisplayStatus {
+  return status === "pending" && paid ? "paid" : status;
+}
+
+/** The two lists on Book Facilities. */
+export const BOOKING_GROUPS = ["reservations", "booked"] as const;
+export type BookingGroup = (typeof BOOKING_GROUPS)[number];
+export const RESERVATION_STATUSES: readonly BookingStatus[] = ["pending", "rejected", "cancelled", "expired"];
+export const BOOKED_STATUSES: readonly BookingStatus[] = ["approved", "in_use", "picked_up", "completed", "returned"];
+
 export const LOST_FOUND_STATUSES = ["open", "claimed", "returned", "archived"] as const;
 export type LostFoundStatus = (typeof LOST_FOUND_STATUSES)[number];
 

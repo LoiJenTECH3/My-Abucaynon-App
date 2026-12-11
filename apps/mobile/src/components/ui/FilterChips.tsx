@@ -17,6 +17,8 @@ export function FilterChips<T extends string>({
   return (
     <ScrollView
       horizontal
+      // A sideways chip row never needs the tab-bar inset; leave it to the page list.
+      contentInsetAdjustmentBehavior="never"
       showsHorizontalScrollIndicator={false}
       accessibilityRole="tablist"
       accessibilityLabel={label}

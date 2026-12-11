@@ -1,7 +1,8 @@
 import { Stack } from "expo-router";
 import { useTranslation } from "react-i18next";
 
-import { colors, fontFamily } from "@/theme";
+import { HeaderBackButton } from "@/components/ui/HeaderBackButton";
+import { stackHeaderOptions } from "@/lib/stackHeader";
 
 /**
  * Role-gated staff area with its own layout (never tabs inside the resident
@@ -12,14 +13,13 @@ export default function StaffLayout() {
   const { t } = useTranslation();
   return (
     <Stack
-      screenOptions={{
-        headerTintColor: colors.primary,
-        headerTitleStyle: { fontFamily: fontFamily.poppinsSemiBold, color: colors.navy },
-        headerBackButtonDisplayMode: "minimal",
-        contentStyle: { backgroundColor: colors.surface },
-      }}
+      screenOptions={stackHeaderOptions}
     >
-      <Stack.Screen name="staff" options={{ title: t("staff.title") }} />
+      {/* First screen of this stack, so the native header has nothing to go back to: add our own. */}
+      <Stack.Screen
+        name="staff"
+        options={{ title: t("staff.title"), headerLeft: () => <HeaderBackButton fallback="/profile" /> }}
+      />
     </Stack>
   );
 }

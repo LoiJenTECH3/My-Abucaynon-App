@@ -329,6 +329,13 @@ export const bookings = pgTable(
     purpose: text("purpose"),
     /** Staff's reason for a rejection, or the label of a staff block. */
     reason: text("reason"),
+    /** Set when staff confirm the resident paid at the hall. A paid Pending booking is a
+     *  paid reservation waiting for approval; it no longer expires. No amounts are stored
+     *  (SPEC §2: no fee fields). */
+    paidAt: timestamp("paid_at", { withTimezone: true }),
+    paidBy: uuid("paid_by").references(() => users.id),
+    /** BOOKING_TERMS_VERSION the resident agreed to when sending the reservation. */
+    termsVersion: text("terms_version"),
     startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
     endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
     /** Client-sent Idempotency-Key, so a retried create returns the same booking. */

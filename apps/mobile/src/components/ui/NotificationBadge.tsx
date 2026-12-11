@@ -5,8 +5,20 @@ import { Pressable, Text, View } from "react-native";
 import { badgeCount } from "@/lib/format";
 import { colors, fontFamily } from "@/theme";
 
-/** Bell button with an unread count bubble ("9+" above nine). */
-export function NotificationBadge({ count, onPress }: { count: number; onPress: () => void }) {
+/**
+ * Bell button with an unread count bubble ("9+" above nine). `tone="glass"` is a
+ * frosted white circle with a white bell, for dark banners.
+ */
+export function NotificationBadge({
+  count,
+  onPress,
+  tone = "light",
+}: {
+  count: number;
+  onPress: () => void;
+  tone?: "light" | "glass";
+}) {
+  const glass = tone === "glass";
   const { t } = useTranslation();
   const text = badgeCount(count);
   return (
@@ -21,12 +33,18 @@ export function NotificationBadge({ count, onPress }: { count: number; onPress: 
         borderRadius: 26,
         alignItems: "center",
         justifyContent: "center",
-        backgroundColor: pressed ? colors["primary-surface"] : colors.background,
+        backgroundColor: glass
+          ? pressed
+            ? "rgba(255,255,255,0.32)"
+            : "rgba(255,255,255,0.18)"
+          : pressed
+            ? colors["primary-surface"]
+            : colors.background,
         borderWidth: 1,
-        borderColor: colors.border,
+        borderColor: glass ? "rgba(255,255,255,0.35)" : colors.border,
       })}
     >
-      <Bell size={26} color={colors.primary} strokeWidth={2.25} />
+      <Bell size={26} color={glass ? "#FFFFFF" : colors.primary} strokeWidth={2.25} />
       {text ? (
         <View
           style={{

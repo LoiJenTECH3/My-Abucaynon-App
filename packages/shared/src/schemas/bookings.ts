@@ -1,13 +1,15 @@
 import { z } from "zod";
 
-import { BOOKING_STATUSES } from "../status";
-import { isoDateTime, pageSchema } from "./common";
+import { BOOKING_TERMS_VERSION } from "../constants";
+import { BOOKING_GROUPS, BOOKING_STATUSES } from "../status";
+import { isoDateTime, pageQuerySchema, pageSchema } from "./common";
 import { EQUIPMENT_CODES } from "./content";
 
 /*
- * Bookings (SPEC §3D). Residents can send a booking any time; it starts as
- * Pending (holding the slot or the items) until staff approve it, and expires
- * after 48h if nobody acts. Equipment is picked up and returned at the hall.
+ * Bookings (SPEC §3D). Residents can send a reservation any time; it starts as
+ * Pending (holding the slot or the items). The resident pays at the hall within
+ * 48h (staff mark it paid) or it expires; staff then approve it and it shows as
+ * Booked. Equipment is picked up and returned at the hall.
  */
 
 /**
@@ -16,7 +18,8 @@ import { EQUIPMENT_CODES } from "./content";
  */
 export const BOOKING_RULES = {
   courtOpenHour: 6,
-  courtCloseHour: 22,
+  /** 24 = midnight: the last slot is 11:00 PM – 12:00 AM. */
+  courtCloseHour: 24,
   minDaysAhead: 1,
   maxDaysAhead: 60,
   maxActiveCourt: 2,
@@ -32,6 +35,9 @@ export const BOOKING_RULES = {
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const dateString = z.string().regex(DATE, "validation.date");
+/** The resident agreed to the current Booking and Rental Terms. */
+const termsVersion = z.literal(BOOKING_TERMS_VERSION, "validation.bookingTerms");
+
 const purpose = z
   .string()
   .trim()
@@ -47,7 +53,7 @@ export type CourtSlotState = (typeof COURT_SLOT_STATES)[number];
 export const courtAvailabilityQuerySchema = z.object({ date: dateString });
 
 export const courtSlotSchema = z.object({
-  /** Start hour in Manila time (6 = 6:00 AM … 21 = 9:00 PM). */
+  /** Start hour in Manila time (6 = 6:00 AM … 23 = 11:00 PM). */
   hour: z.number().int(),
   startsAt: isoDateTime,
   endsAt: isoDateTime,
@@ -65,6 +71,20 @@ export const courtAvailabilitySchema = z.object({
 });
 export type CourtAvailability = z.infer<typeof courtAvailabilitySchema>;
 
+/** Calendar markers for one month ("YYYY-MM"). */
+export const courtMonthQuerySchema = z.object({ month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "validation.date") });
+
+/** "full": every open hour is held; "partial": some hours are held, some are still free. */
+export const COURT_DAY_STATES = ["partial", "full"] as const;
+export type CourtDayState = (typeof COURT_DAY_STATES)[number];
+
+export const courtMonthSchema = z.object({
+  month: z.string(),
+  /** Only days with at least one held hour are listed. */
+  days: z.array(z.object({ date: z.string(), state: z.enum(COURT_DAY_STATES) })),
+});
+export type CourtMonth = z.infer<typeof courtMonthSchema>;
+
 /** One or more consecutive 1-hour slots on one day. */
 export const courtBookingCreateSchema = z
   .object({
@@ -72,6 +92,7 @@ export const courtBookingCreateSchema = z
     startHour: z.number().int().min(BOOKING_RULES.courtOpenHour).max(BOOKING_RULES.courtCloseHour - 1),
     hours: z.number().int().min(1).max(BOOKING_RULES.courtCloseHour - BOOKING_RULES.courtOpenHour),
     purpose,
+    termsVersion,
   })
   .refine((v) => v.startHour + v.hours <= BOOKING_RULES.courtCloseHour, {
     path: ["hours"],
@@ -118,6 +139,7 @@ export const equipmentBookingCreateSchema = z
       .min(1, "validation.bookingNoItems")
       .refine((lines) => new Set(lines.map((l) => l.itemCode)).size === lines.length, "validation.invalid"),
     purpose,
+    termsVersion,
   })
   .refine((v) => v.endDate >= v.startDate, { path: ["endDate"], message: "validation.bookingRange" });
 export type EquipmentBookingCreateInput = z.input<typeof equipmentBookingCreateSchema>;
@@ -132,18 +154,26 @@ export const bookingSummarySchema = z.object({
   startsAt: isoDateTime,
   endsAt: isoDateTime,
   lines: z.array(bookingLineSchema),
+  /** Staff confirmed payment at the hall. */
+  paid: z.boolean(),
   createdAt: isoDateTime,
 });
 export type BookingSummary = z.infer<typeof bookingSummarySchema>;
 export const bookingsPageSchema = pageSchema(bookingSummarySchema);
 
+/** "My bookings" is split: Reservations (not yet approved, or closed before) and Booked. */
+export const bookingsListQuerySchema = pageQuerySchema.extend({ group: z.enum(BOOKING_GROUPS).default("reservations") });
+
 export const bookingDetailSchema = bookingSummarySchema.extend({
   purpose: z.string().nullable(),
   /** Staff's reason for a rejection. */
   reason: z.string().nullable(),
-  /** When a Pending booking stops holding its slot (48h after it was sent). */
+  /** When an unpaid reservation stops holding its slot (48h after it was sent). */
   holdExpiresAt: isoDateTime.nullable(),
-  /** True while the resident may still cancel (Pending/Approved, ≥ 24h before the start). */
+  /** When staff confirmed payment at the hall. */
+  paidAt: isoDateTime.nullable(),
+  /** True while the resident may still cancel in the app (unpaid reservation, ≥ 24h before the start).
+   *  Paid reservations and bookings are cancelled at the hall, where the payment is settled. */
   canCancel: z.boolean(),
   /** Latest time the resident may cancel. */
   cancelBy: isoDateTime,

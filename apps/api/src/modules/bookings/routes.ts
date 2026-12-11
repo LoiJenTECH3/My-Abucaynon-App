@@ -1,10 +1,11 @@
 import type { Database } from "@abucaynon/db";
 import {
+  bookingsListQuerySchema,
   courtAvailabilityQuerySchema,
   courtBookingCreateSchema,
+  courtMonthQuerySchema,
   equipmentAvailabilityQuerySchema,
   equipmentBookingCreateSchema,
-  pageQuerySchema,
 } from "@abucaynon/shared";
 import { Router, type Request } from "express";
 import { z } from "zod";
@@ -42,6 +43,11 @@ export function bookingRoutes(db: Database) {
     res.json(await service.courtAvailability(db, currentUser(req).id, date));
   });
 
+  router.get("/court/month", async (req, res) => {
+    const { month } = parse(courtMonthQuerySchema, req.query);
+    res.json(await service.courtMonth(db, month));
+  });
+
   router.get("/equipment/availability", async (req, res) => {
     const { from, to } = parse(equipmentAvailabilityQuerySchema, req.query);
     res.json(await service.equipmentAvailability(db, from, to));
@@ -64,8 +70,8 @@ export function bookingRoutes(db: Database) {
   });
 
   router.get("/", async (req, res) => {
-    const { cursor, limit } = parse(pageQuerySchema, req.query);
-    res.json(await service.listMyBookings(db, currentUser(req).id, cursor, limit));
+    const { group, cursor, limit } = parse(bookingsListQuerySchema, req.query);
+    res.json(await service.listMyBookings(db, currentUser(req).id, group, cursor, limit));
   });
 
   router.get("/:id", async (req, res) => {

@@ -1,103 +1,156 @@
-import { BOOKING_RULES, type CourtSlot } from "@abucaynon/shared";
+import { BOOKING_RULES, BOOKING_TERMS_VERSION, type CourtSlot } from "@abucaynon/shared";
 import * as Crypto from "expo-crypto";
 import { router } from "expo-router";
 import { CircleAlert } from "lucide-react-native";
-import { useMemo, useRef, useState, type ComponentRef } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
+import { RefreshControl, ScrollView, Text, useWindowDimensions, View } from "react-native";
 
+import { useSideGutters } from "@/lib/layout";
 import { ConfirmationDialog } from "@/components/ui/ConfirmationDialog";
 import { FloatingFooter } from "@/components/ui/FloatingFooter";
-import { GlassSurface } from "@/components/ui/GlassSurface";
+import { DAY_MARK_COLORS, MonthCalendar, type DayMark } from "@/components/ui/MonthCalendar";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
+import { SectionHeader } from "@/components/ui/SectionHeader";
+import { SelectField } from "@/components/ui/SelectField";
 import { ErrorState, LoadingState } from "@/components/ui/StateViews";
 import { ApiError, errorMessageKey } from "@/lib/api";
-import { manilaDate } from "@/lib/format";
+import { formatHour, formatTime, manilaDate } from "@/lib/format";
 import { useRefreshOnFocus } from "@/lib/useRefreshOnFocus";
 import { colors, radii, spacing, typography } from "@/theme";
 
-import { useCourtAvailability, useCreateCourtBooking } from "../api";
-import { WeekStrip } from "../components/WeekStrip";
+import { useCourtAvailability, useCourtMonth, useCreateCourtBooking } from "../api";
+import { TermsAgreement } from "../components/TermsAgreement";
 import { formatDay, formatTimeRange } from "../format";
 
-type Selection = { start: number; end: number } | null;
+/** What residents see for each hour: free, someone else's (or a staff block), or theirs. */
+type SlotLook = "available" | "booked" | "yours";
 
-const LOOK: Record<CourtSlot["state"] | "selected", { bg: string; fg: string; border: string }> = {
-  available: { bg: colors.background, fg: colors.navy, border: colors.border },
-  taken: { bg: "#ECEFF1", fg: "#455A64", border: "#ECEFF1" },
-  blocked: { bg: colors["warning-surface"], fg: colors.warning, border: colors["warning-surface"] },
-  yours: { bg: colors["primary-surface"], fg: colors.primary, border: colors.primary },
-  closed: { bg: colors.surface, fg: colors["text-secondary"], border: colors.border },
-  selected: { bg: colors.primary, fg: "#FFFFFF", border: colors.primary },
+const lookOf = (state: CourtSlot["state"]): SlotLook =>
+  state === "available" ? "available" : state === "yours" ? "yours" : "booked";
+
+/** Booked is red, Yours is blue; every text color passes AA on its fill. */
+const LOOK: Record<SlotLook, { bg: string; fg: string; border: string }> = {
+  available: { bg: colors.background, fg: colors.navy, border: colors["field-border"] },
+  booked: { bg: "#FFEBEE", fg: "#B71C1C", border: "#E53935" },
+  yours: { bg: "#E3F2FD", fg: "#0D47A1", border: "#1E88E5" },
 };
 
-function LegendDot({ color, border, label }: { color: string; border: string; label: string }) {
+/** Gap between the hour boxes. */
+const SLOT_GAP = 6;
+
+function CalendarLegend({ mark, label }: { mark: DayMark; label: string }) {
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-      <View style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: color, borderWidth: 2, borderColor: border }} />
+      <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: DAY_MARK_COLORS[mark] }} />
+      <Text style={[typography.caption, { color: colors["text-primary"] }]}>{label}</Text>
+    </View>
+  );
+}
+
+function LegendDot({ look, label }: { look: SlotLook; label: string }) {
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+      <View
+        style={{
+          width: 16,
+          height: 16,
+          borderRadius: 8,
+          // Booked and Yours dots are filled with their strong color so the key reads at a glance.
+          backgroundColor: look === "available" ? LOOK[look].bg : LOOK[look].border,
+          borderWidth: 2,
+          borderColor: LOOK[look].border,
+        }}
+      />
       <Text style={[typography.caption, { color: colors["text-primary"] }]}>{label}</Text>
     </View>
   );
 }
 
 /**
- * Book Court (design: "Book Court"): pick a day on the week strip, tap one or
- * more consecutive free hours, then book. The booking holds the slots as
- * Pending until staff approve it.
+ * Reserve Covered Court: pick a day on the month calendar, see that day's hours
+ * (Available / Booked in red / Yours in blue, 6:00 AM to 12:00 midnight), then choose a start and an end time from the
+ * dropdowns. The reservation holds the hours until it is paid and approved.
  */
 export function CourtBookingScreen() {
   const { t } = useTranslation();
+  const gutters = useSideGutters();
+  const { fontScale } = useWindowDimensions();
+  // Six small boxes per row; four when system text is large so "11 PM" still fits.
+  const slotColumns = fontScale >= 1.3 ? 4 : 6;
+  const [gridWidth, setGridWidth] = useState(0);
+  const slotWidth = gridWidth > 0 ? Math.floor((gridWidth - SLOT_GAP * (slotColumns - 1)) / slotColumns) : 0;
   const minDate = manilaDate(-BOOKING_RULES.minDaysAhead);
   const maxDate = manilaDate(-BOOKING_RULES.maxDaysAhead);
   const [date, setDate] = useState(minDate);
-  const [selection, setSelection] = useState<Selection>(null);
+  const [start, setStart] = useState<number | undefined>(undefined);
+  const [end, setEnd] = useState<number | undefined>(undefined);
+  const [footerHeight, setFooterHeight] = useState(0);
+  const [agreed, setAgreed] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [idempotencyKey, setIdempotencyKey] = useState(() => Crypto.randomUUID());
   const availability = useCourtAvailability(date);
+  // Month shown on the calendar ("YYYY-MM"), for the fully booked / some-hours-free dots.
+  const [shownMonth, setShownMonth] = useState(() => minDate.slice(0, 7));
+  const onMonthChange = useCallback((start: string) => setShownMonth(start.slice(0, 7)), []);
+  const monthQuery = useCourtMonth(shownMonth);
+  const marks = useMemo(
+    () => Object.fromEntries((monthQuery.data?.days ?? []).map((d) => [d.date, d.state])) as Record<string, DayMark>,
+    [monthQuery.data],
+  );
   const create = useCreateCourtBooking();
   useRefreshOnFocus(availability.refetch);
+  useRefreshOnFocus(monthQuery.refetch);
 
   const slots = useMemo(() => availability.data?.slots ?? [], [availability.data]);
-  const free = (hour: number) => slots.find((s) => s.hour === hour)?.state === "available";
+  const slotAt = (hour: number) => slots.find((s) => s.hour === hour);
 
-  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
-  // Heights of the floating glass panel and action bar, so slots scroll clear of both.
-  const [headerHeight, setHeaderHeight] = useState(0);
-  const [footerHeight, setFooterHeight] = useState(0);
+  // Start: any free hour. End: the end of each free hour that follows the start without a gap.
+  const startOptions = slots
+    .filter((s) => s.state === "available")
+    .map((s) => ({ value: s.hour, label: formatTime(s.startsAt) }));
+  const endOptions: { value: number; label: string }[] = [];
+  if (start !== undefined) {
+    for (let hour = start; slotAt(hour)?.state === "available"; hour++) {
+      const slot = slotAt(hour);
+      if (slot) endOptions.push({ value: hour + 1, label: formatTime(slot.endsAt) });
+    }
+  }
+
+  const first = start !== undefined ? slotAt(start) : undefined;
+  const last = end !== undefined ? slotAt(end - 1) : undefined;
+  const rangeLabel = first && last ? formatTimeRange(first.startsAt, last.endsAt) : null;
+  const ready = start !== undefined && end !== undefined && end > start;
+
+  const resetChoice = () => {
+    setError(null);
+    setIdempotencyKey(Crypto.randomUUID());
+  };
 
   const changeDate = (next: string) => {
     setDate(next);
-    // A new day starts at the first slot (6:00 AM).
-    scrollRef.current?.scrollTo({ y: 0, animated: false });
-    setSelection(null);
-    setError(null);
+    setStart(undefined);
+    setEnd(undefined);
+    resetChoice();
   };
 
-  const tap = (hour: number) => {
-    setError(null);
-    setIdempotencyKey(Crypto.randomUUID());
-    setSelection((sel) => {
-      if (!sel) return { start: hour, end: hour + 1 };
-      if (hour === sel.end && free(hour)) return { start: sel.start, end: hour + 1 };
-      if (hour === sel.start - 1 && free(hour)) return { start: hour, end: sel.end };
-      if (hour === sel.start && sel.end - sel.start > 1) return { start: hour + 1, end: sel.end };
-      if (hour === sel.end - 1 && sel.end - sel.start > 1) return { start: sel.start, end: hour };
-      if (hour === sel.start && sel.end - sel.start === 1) return null;
-      return { start: hour, end: hour + 1 };
-    });
+  const changeStart = (hour: number) => {
+    setStart(hour);
+    setEnd(hour + 1);
+    resetChoice();
   };
 
-  const selectedSlots = selection ? slots.filter((s) => s.hour >= selection.start && s.hour < selection.end) : [];
-  const first = selectedSlots[0];
-  const last = selectedSlots.at(-1);
-  const rangeLabel = first && last ? formatTimeRange(first.startsAt, last.endsAt) : null;
+  const changeEnd = (hour: number) => {
+    setEnd(hour);
+    resetChoice();
+  };
 
   const book = async () => {
-    if (!selection) return;
+    if (!ready) return;
     try {
       const booking = await create.mutateAsync({
-        input: { date, startHour: selection.start, hours: selection.end - selection.start, purpose: undefined },
+        input: { date, startHour: start, hours: end - start, purpose: undefined, termsVersion: BOOKING_TERMS_VERSION },
         idempotencyKey,
       });
       setConfirming(false);
@@ -106,7 +159,8 @@ export function CourtBookingScreen() {
       setConfirming(false);
       setError(errorMessageKey(err));
       if (err instanceof ApiError && err.code === "BOOKING_CONFLICT") {
-        setSelection(null);
+        setStart(undefined);
+        setEnd(undefined);
         void availability.refetch();
       }
     }
@@ -114,86 +168,117 @@ export function CourtBookingScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.surface }}>
-      {/* Floating glass panel (design: "Book Court"): the week and legend stay on top while the slots scroll under it. */}
-      <View
-        pointerEvents="box-none"
-        onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}
-        style={{ position: "absolute", top: 0, left: 0, right: 0, zIndex: 1, padding: spacing.sm }}
-      >
-        <GlassSurface style={{ borderRadius: radii.lg + 8, padding: spacing.sm, gap: spacing.sm }}>
-          <WeekStrip bare value={date} onChange={changeDate} minDate={minDate} maxDate={maxDate} />
-          <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: spacing.md, rowGap: 4, justifyContent: "center" }}>
-            <LegendDot color={LOOK.available.bg} border={colors["field-border"]} label={t("bookings.slot.available")} />
-            <LegendDot color={LOOK.taken.bg} border="#B0BEC5" label={t("bookings.slot.taken")} />
-            <LegendDot color={colors.warning} border={colors.warning} label={t("bookings.slot.blocked")} />
-            <LegendDot color={colors.primary} border={colors.primary} label={t("bookings.slot.yours")} />
-          </View>
-        </GlassSurface>
-      </View>
-
       <ScrollView
-        ref={scrollRef}
         style={{ flex: 1 }}
-        contentContainerStyle={{
-          paddingHorizontal: spacing.screenX,
-          paddingTop: headerHeight + spacing.sm,
-          paddingBottom: footerHeight + spacing.md,
-          gap: spacing.md,
-        }}
-        scrollIndicatorInsets={{ top: headerHeight, bottom: footerHeight }}
+        contentContainerStyle={{ paddingTop: spacing.screenX, ...gutters, paddingBottom: footerHeight + spacing.md, gap: spacing.md }}
+        scrollIndicatorInsets={{ bottom: footerHeight }}
         refreshControl={
           <RefreshControl
-            progressViewOffset={headerHeight}
             refreshing={availability.isRefetching}
-            onRefresh={() => void availability.refetch()}
+            onRefresh={() => {
+              void availability.refetch();
+              void monthQuery.refetch();
+            }}
             tintColor={colors.primary}
             colors={[colors.primary]}
           />
         }
       >
-        <Text style={[typography.caption, { color: colors["text-secondary"], textAlign: "center" }]}>
-          {t("bookings.courtForm.tapHint")}
-        </Text>
+        <Text style={[typography.caption, { color: colors["text-secondary"] }]}>{t("bookings.courtForm.pickHint")}</Text>
+
+        <MonthCalendar
+          value={date}
+          onChange={changeDate}
+          minDate={minDate}
+          maxDate={maxDate}
+          marks={marks}
+          onMonthChange={onMonthChange}
+        />
+        <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: spacing.md, rowGap: 4, marginTop: -spacing.xs }}>
+          <CalendarLegend mark="full" label={t("calendar.legend.full")} />
+          <CalendarLegend mark="partial" label={t("calendar.legend.partial")} />
+        </View>
+
+        <SectionHeader title={t("bookings.courtForm.scheduleTitle", { day: formatDay(date) })} />
+        <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: spacing.md, rowGap: 4 }}>
+          <LegendDot look="available" label={t("bookings.slot.available")} />
+          <LegendDot look="booked" label={t("bookings.slot.booked")} />
+          <LegendDot look="yours" label={t("bookings.slot.yours")} />
+        </View>
 
         {availability.isPending ? (
           <LoadingState />
         ) : availability.isError ? (
           <ErrorState messageKey={errorMessageKey(availability.error)} onRetry={() => void availability.refetch()} />
         ) : (
-          <View accessibilityRole="list" style={{ gap: spacing.xs + 2 }}>
-            {slots.map((slot) => {
-              const selected = Boolean(selection && slot.hour >= selection.start && slot.hour < selection.end);
-              const look = LOOK[selected ? "selected" : slot.state];
-              const stateLabel = t(selected ? "bookings.slot.selected" : `bookings.slot.${slot.state}`);
-              const time = formatTimeRange(slot.startsAt, slot.endsAt);
-              const tappable = slot.state === "available";
-              return (
-                <Pressable
-                  key={slot.hour}
-                  accessibilityRole="checkbox"
-                  accessibilityLabel={`${time}. ${stateLabel}`}
-                  accessibilityState={{ checked: selected, disabled: !tappable }}
-                  disabled={!tappable}
-                  onPress={() => tap(slot.hour)}
-                  cssInterop={false}
-                  style={({ pressed }) => ({
-                    minHeight: 56,
-                    flexDirection: "row",
-                    alignItems: "center",
-                    paddingHorizontal: spacing.md,
-                    borderRadius: radii.md,
-                    borderWidth: 1.5,
-                    borderColor: look.border,
-                    backgroundColor: pressed && !selected ? colors["primary-surface"] : look.bg,
-                  })}
-                >
-                  <Text style={[typography.body, { flex: 1, color: look.fg, fontWeight: "600" }]}>{time}</Text>
-                  <Text style={[typography.label, { color: look.fg }]}>{stateLabel}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
+          <>
+            <View
+              accessibilityRole="list"
+              onLayout={(e) => setGridWidth(e.nativeEvent.layout.width)}
+              style={{ flexDirection: "row", flexWrap: "wrap", gap: SLOT_GAP }}
+            >
+              {slots.map((slot) => {
+                const look = lookOf(slot.state);
+                const chosen = start !== undefined && end !== undefined && slot.hour >= start && slot.hour < end;
+                const time = formatHour(slot.startsAt);
+                const label = t(chosen ? "bookings.slot.selected" : `bookings.slot.${look}`);
+                return (
+                  <View
+                    key={slot.hour}
+                    accessible
+                    accessibilityLabel={`${formatTimeRange(slot.startsAt, slot.endsAt)}. ${label}`}
+                    style={{
+                      width: slotWidth || "15%",
+                      minHeight: 36,
+                      paddingVertical: 4,
+                      alignItems: "center",
+                      justifyContent: "center",
+                      borderRadius: radii.sm,
+                      borderWidth: 1.5,
+                      borderColor: chosen ? colors.primary : LOOK[look].border,
+                      backgroundColor: chosen ? colors.primary : LOOK[look].bg,
+                    }}
+                  >
+                    <Text
+                      numberOfLines={1}
+                      style={[
+                        typography.caption,
+                        { fontSize: 13, lineHeight: 17, fontWeight: "700", color: chosen ? "#FFFFFF" : LOOK[look].fg },
+                      ]}
+                    >
+                      {time}
+                    </Text>
+                  </View>
+                );
+              })}
+            </View>
+
+            {startOptions.length === 0 ? (
+              <Text style={[typography.body, { color: colors["text-secondary"] }]}>{t("bookings.courtForm.noFreeHours")}</Text>
+            ) : (
+              <View style={{ gap: spacing.md }}>
+                <SelectField
+                  label={t("bookings.courtForm.startTime")}
+                  placeholder={t("bookings.courtForm.chooseStart")}
+                  options={startOptions}
+                  value={start}
+                  onChange={changeStart}
+                />
+                {start !== undefined ? (
+                  <SelectField
+                    label={t("bookings.courtForm.endTime")}
+                    placeholder={t("bookings.courtForm.chooseEnd")}
+                    options={endOptions}
+                    value={end}
+                    onChange={changeEnd}
+                  />
+                ) : null}
+              </View>
+            )}
+          </>
         )}
+
+        <TermsAgreement agreed={agreed} onChange={setAgreed} />
 
         {error ? (
           <View
@@ -215,7 +300,7 @@ export function CourtBookingScreen() {
       <FloatingFooter onHeight={setFooterHeight}>
         <PrimaryButton
           label={rangeLabel ? t("bookings.courtForm.bookRange", { range: rangeLabel }) : t("bookings.courtForm.pickSlots")}
-          disabled={!selection}
+          disabled={!ready || !agreed}
           onPress={() => setConfirming(true)}
         />
       </FloatingFooter>

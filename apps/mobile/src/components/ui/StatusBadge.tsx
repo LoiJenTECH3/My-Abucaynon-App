@@ -1,4 +1,4 @@
-import type { BookingStatus, ReportStatus, RequestStatus } from "@abucaynon/shared";
+import type { BookingDisplayStatus, ReportStatus, RequestStatus } from "@abucaynon/shared";
 import {
   Ban,
   CalendarCheck,
@@ -10,6 +10,7 @@ import {
   Hourglass,
   PackageCheck,
   Timer,
+  Wallet,
   UserCheck,
   Wrench,
   XCircle,
@@ -38,8 +39,9 @@ const REPORT: Record<ReportStatus, Look> = {
   closed: { tone: "neutral", icon: CircleCheck },
 };
 
-const BOOKING: Record<BookingStatus, Look> = {
+const BOOKING: Record<BookingDisplayStatus, Look> = {
   pending: { tone: "warning", icon: Hourglass },
+  paid: { tone: "info", icon: Wallet },
   approved: { tone: "success", icon: CalendarCheck },
   in_use: { tone: "primary", icon: Timer },
   picked_up: { tone: "primary", icon: PackageCheck },
@@ -54,7 +56,7 @@ const BOOKING: Record<BookingStatus, Look> = {
 export type StatusBadgeProps =
   | { kind: "request"; status: RequestStatus }
   | { kind: "report"; status: ReportStatus }
-  | { kind: "booking"; status: BookingStatus };
+  | { kind: "booking"; status: BookingDisplayStatus };
 
 /** Status pill with icon + translated text, so color is never the only signal. */
 export function StatusBadge(props: StatusBadgeProps) {

@@ -2,7 +2,9 @@ import {
   bookingDetailSchema,
   bookingsPageSchema,
   courtAvailabilitySchema,
+  courtMonthSchema,
   equipmentAvailabilitySchema,
+  type BookingGroup,
   type CourtBookingCreateData,
   type EquipmentBookingCreateData,
 } from "@abucaynon/shared";
@@ -13,9 +15,10 @@ import { useApi } from "@/lib/api";
 
 export const bookingKeys = {
   all: ["bookings"] as const,
-  list: ["bookings", "list"] as const,
+  list: (group: BookingGroup) => ["bookings", "list", group] as const,
   detail: (id: string) => ["bookings", "detail", id] as const,
   court: (date: string) => ["bookings", "court", date] as const,
+  courtMonth: (month: string) => ["bookings", "court-month", month] as const,
   equipment: (from: string, to: string) => ["bookings", "equipment", from, to] as const,
 };
 
@@ -26,6 +29,16 @@ export function useCourtAvailability(date: string) {
     queryKey: bookingKeys.court(date),
     queryFn: ({ signal }) => api(`/bookings/court/availability?date=${date}`, { schema: courtAvailabilitySchema, signal }),
     staleTime: 15_000,
+  });
+}
+
+/** Calendar markers for a month ("YYYY-MM"): fully booked days and days with some hours free. */
+export function useCourtMonth(month: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: bookingKeys.courtMonth(month),
+    queryFn: ({ signal }) => api(`/bookings/court/month?month=${month}`, { schema: courtMonthSchema, signal }),
+    staleTime: 30_000,
   });
 }
 
@@ -40,13 +53,14 @@ export function useEquipmentAvailability(from: string, to: string) {
   });
 }
 
-export function useMyBookings() {
+/** Reservations (waiting for payment or approval, or closed) or Booked (paid and approved). */
+export function useMyBookings(group: BookingGroup) {
   const api = useApi();
   return useInfiniteQuery({
-    queryKey: bookingKeys.list,
+    queryKey: bookingKeys.list(group),
     initialPageParam: null as string | null,
     queryFn: ({ pageParam, signal }) => {
-      const qs = new URLSearchParams({ limit: "20" });
+      const qs = new URLSearchParams({ limit: "20", group });
       if (pageParam) qs.set("cursor", pageParam);
       return api(`/bookings?${qs.toString()}`, { schema: bookingsPageSchema, signal });
     },

@@ -110,6 +110,7 @@ export const activeItemSchema = z.discriminatedUnion("kind", [
     subject: z.literal("court"),
     status: z.enum(BOOKING_STATUSES),
     date: isoDateTime,
+    paid: z.boolean(),
   }),
   z.object({
     kind: z.literal("equipment_booking"),
@@ -118,6 +119,7 @@ export const activeItemSchema = z.discriminatedUnion("kind", [
     subject: z.literal("equipment"),
     status: z.enum(BOOKING_STATUSES),
     date: isoDateTime,
+    paid: z.boolean(),
   }),
 ]);
 export type ActiveItem = z.infer<typeof activeItemSchema>;

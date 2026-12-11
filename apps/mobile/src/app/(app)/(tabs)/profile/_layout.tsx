@@ -1,17 +1,13 @@
 import { Stack } from "expo-router";
 import { useTranslation } from "react-i18next";
 
-import { colors, fontFamily } from "@/theme";
+import { stackHeaderOptions } from "@/lib/stackHeader";
 
 export default function ProfileStack() {
   const { t } = useTranslation();
   return (
     <Stack
-      screenOptions={{
-        headerTintColor: colors.primary,
-        headerTitleStyle: { fontFamily: fontFamily.poppinsSemiBold, color: colors.navy },
-        headerBackButtonDisplayMode: "minimal",
-      }}
+      screenOptions={stackHeaderOptions}
     >
       <Stack.Screen name="index" options={{ headerShown: false }} />
       <Stack.Screen name="privacy" options={{ title: t("privacyPolicy.title") }} />

@@ -1,7 +1,7 @@
 import { Stack } from "expo-router";
 import { useTranslation } from "react-i18next";
 
-import { colors, fontFamily } from "@/theme";
+import { stackHeaderOptions } from "@/lib/stackHeader";
 
 /**
  * Services stack: native headers with a back button on every inner screen.
@@ -13,15 +13,7 @@ export default function ServicesStack() {
   const { t } = useTranslation();
   return (
     <Stack
-      screenOptions={{
-        headerTintColor: colors.primary,
-        headerTitleStyle: { fontFamily: fontFamily.poppinsSemiBold, fontSize: 18, color: colors.navy },
-        headerTitleAlign: "center",
-        headerStyle: { backgroundColor: colors.background },
-        headerShadowVisible: true,
-        headerBackButtonDisplayMode: "minimal",
-        contentStyle: { backgroundColor: colors.surface },
-      }}
+      screenOptions={stackHeaderOptions}
     >
       <Stack.Screen name="index" options={{ headerShown: false }} />
       <Stack.Screen name="requests/index" options={{ title: t("services.documents.title") }} />
@@ -37,6 +29,7 @@ export default function ServicesStack() {
       <Stack.Screen name="bookings/court" options={{ title: t("bookings.courtTitle") }} />
       <Stack.Screen name="bookings/equipment" options={{ title: t("bookings.equipmentTitle") }} />
       <Stack.Screen name="bookings/[id]" options={{ title: t("bookings.detailTitle") }} />
+      <Stack.Screen name="bookings/terms" options={{ title: t("bookingTerms.title") }} />
       <Stack.Screen name="announcements/index" options={{ title: t("services.announcements.title") }} />
       <Stack.Screen name="announcements/[id]" options={{ title: t("announcements.detailTitle") }} />
       <Stack.Screen name="activities/index" options={{ title: t("services.activities.title") }} />

@@ -1,8 +1,9 @@
 import { DPO_EMAIL, PRIVACY_POLICY_EFFECTIVE, PRIVACY_POLICY_VERSION } from "@abucaynon/shared";
 import { useTranslation } from "react-i18next";
-import { Text, View } from "react-native";
+import { Text } from "react-native";
 
 import { Card } from "@/components/ui/Card";
+import { PolicyLine } from "@/components/ui/PolicyLine";
 import { Screen } from "@/components/ui/Screen";
 import { formatDate } from "@/lib/format";
 import { colors, spacing, typography } from "@/theme";
@@ -25,23 +26,6 @@ const SECTIONS = [
   "changes",
   "contact",
 ] as const;
-
-/** One policy paragraph: "• " lines are bullets, "  – " lines are sub-bullets. */
-function PolicyLine({ line }: { line: string }) {
-  const text = [typography.body, { color: colors["text-primary"], flexShrink: 1 }];
-  if (line.startsWith("• ") || line.startsWith("  – ")) {
-    const sub = line.startsWith("  – ");
-    return (
-      <View style={{ flexDirection: "row", gap: spacing.sm, paddingLeft: sub ? spacing.lg : 0 }}>
-        <Text style={text} accessible={false}>
-          {sub ? "–" : "•"}
-        </Text>
-        <Text style={text}>{line.slice(sub ? 4 : 2)}</Text>
-      </View>
-    );
-  }
-  return <Text style={text}>{line}</Text>;
-}
 
 /**
  * The full Privacy Policy. Public (linked from Sign Up and Consent, no sign-in

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { ActivityIndicator, Pressable, Text, useWindowDimensions, View } from "react-native";
 
 import { colors, fontFamily } from "@/theme";
@@ -10,6 +11,8 @@ type Props = {
   disabled?: boolean;
   /** Shows a spinner in place of the icon and marks the button busy. */
   loading?: boolean;
+  /** Shows a "Recent" tag: this is the button last used to sign in on this device. */
+  recent?: boolean;
 };
 
 /** Brand logos are rendered at this height; the loading spinner takes the same box. */
@@ -22,7 +25,8 @@ const INSET = 16;
 const GAP = 10;
 
 /**
- * White rounded button with a leading brand icon (Google / Apple).
+ * White rounded button with a leading brand icon (Apple / Google / Facebook),
+ * optionally tagged "Recent" on its top-right edge.
  *
  * - Width: 2/3 of the screen, centered (equal space left and right of the button).
  * - Inside: [logo][gap][label] is one tight group, centered horizontally and
@@ -30,7 +34,8 @@ const GAP = 10;
  * - The label stays on one line (it shrinks slightly on very narrow screens) so the
  *   group never stretches and the left/right spacing always stays equal.
  */
-export function OutlineButton({ label, icon, onPress, disabled = false, loading = false }: Props) {
+export function OutlineButton({ label, icon, onPress, disabled = false, loading = false, recent = false }: Props) {
+  const { t } = useTranslation();
   const inactive = disabled || loading;
   const { width: screenWidth } = useWindowDimensions();
   const buttonWidth = Math.round(screenWidth * WIDTH_RATIO);
@@ -44,7 +49,8 @@ export function OutlineButton({ label, icon, onPress, disabled = false, loading 
         borderRadius: 22,
         borderWidth: 2,
         backgroundColor: "#FFFFFF",
-        borderColor: colors["field-border"],
+        // The recently used button gets the brand-blue outline to match its tag.
+        borderColor: recent ? colors.primary : colors["field-border"],
         shadowColor: "#2A4D8F",
         shadowOpacity: 0.12,
         shadowRadius: 6,
@@ -55,7 +61,7 @@ export function OutlineButton({ label, icon, onPress, disabled = false, loading 
     >
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={label}
+        accessibilityLabel={recent ? `${label}, ${t("signIn.recentA11y")}` : label}
         accessibilityState={{ disabled: inactive, busy: loading }}
         disabled={inactive}
         onPress={onPress}
@@ -100,6 +106,26 @@ export function OutlineButton({ label, icon, onPress, disabled = false, loading 
           {label}
         </Text>
       </Pressable>
+      {recent ? (
+        <View
+          pointerEvents="none"
+          importantForAccessibility="no-hide-descendants"
+          accessibilityElementsHidden
+          style={{
+            position: "absolute",
+            top: -11,
+            right: 14,
+            paddingHorizontal: 10,
+            paddingVertical: 2,
+            borderRadius: 999,
+            backgroundColor: colors.primary,
+          }}
+        >
+          <Text style={{ fontFamily: fontFamily.interBold, fontSize: 13, color: "#FFFFFF", includeFontPadding: false }}>
+            {t("signIn.recent")}
+          </Text>
+        </View>
+      ) : null}
     </View>
   );
 }

@@ -8,17 +8,19 @@ import * as WebBrowser from "expo-web-browser";
 import { useCallback, useEffect, useState } from "react";
 import { Platform } from "react-native";
 
-import { useSessionPrefs } from "@/stores/session";
+import { useSessionPrefs, type SocialProvider } from "@/stores/session";
 
 /** Matches `expo.scheme` in app.json. Native SSO redirects need an explicit scheme. */
 const APP_SCHEME = "myabucaynonapp";
 const SIGNED_IN_HOME: Href = "/home";
 
-export type SocialProvider = "google" | "apple";
+export type { SocialProvider };
 
 const STRATEGY: Record<SocialProvider, OAuthStrategy> = {
   google: "oauth_google",
   apple: "oauth_apple",
+  // Facebook has no native sheet here: it always uses browser SSO.
+  facebook: "oauth_facebook",
 };
 
 /**
@@ -66,13 +68,13 @@ function useWarmUpBrowser(enabled: boolean) {
 }
 
 /**
- * Google / Apple sign-in. One flow covers both sign-in and sign-up: Clerk turns a
+ * Google / Apple / Facebook sign-in. One flow covers both sign-in and sign-up: Clerk turns a
  * new account into a sign-up by itself.
  *
  * - Apple on iOS: native Sign in with Apple sheet (`useSignInWithApple`, dev build).
  * - Google on iOS/Android: native Google sheet (`useSignInWithGoogle`, dev build)
  *   once the Google client IDs are configured.
- * - Everything else (Apple on Android, web, Google without client IDs): Clerk's
+ * - Everything else (Facebook, Apple on Android, web, Google without client IDs): Clerk's
  *   browser SSO flow (`useSSO`).
  *
  * Cancelling is not an error: the result has no session and nothing is shown.
@@ -102,12 +104,14 @@ export function useSocialSignIn() {
       if (pending) return;
       setPending(provider);
       setFailed(false);
-      // Google/Apple have no "Remember me" box: keep the resident signed in.
+      // Social sign-in has no "Remember me" box: keep the resident signed in.
       useSessionPrefs.getState().setRememberMe(true);
       try {
         const { createdSessionId, setActive, signUp } = await runFlow(provider);
 
         if (createdSessionId && setActive) {
+          // Remember the button for the "Recent" tag on the next Log In.
+          useSessionPrefs.getState().setLastSocialProvider(provider);
           await setActive({
             session: createdSessionId,
             navigate: async ({ session, decorateUrl }) => {
@@ -128,7 +132,8 @@ export function useSocialSignIn() {
         }
 
         // The instance needs fields the provider didn't send. Email is the only
-        // required field and Google/Apple both supply it, so treat it as a failure.
+        // required field, so treat it as a failure (e.g. a Facebook account with no
+        // email, or the user declined to share it).
         if (signUp?.status === "missing_requirements") {
           if (__DEV__) console.warn("Social sign-up missing:", signUp.missingFields);
           setFailed(true);

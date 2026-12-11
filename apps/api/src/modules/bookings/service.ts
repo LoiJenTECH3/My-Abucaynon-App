@@ -1,19 +1,24 @@
 import { bookingLines, bookings, inventoryItems, notifications, settings, users, type Database, type Tx } from "@abucaynon/db";
 import {
+  BOOKED_STATUSES,
   BOOKING_RULES,
   EQUIPMENT_CODES,
+  RESERVATION_STATUSES,
   TIMEZONE,
   type BookingDetail,
+  type BookingGroup,
   type BookingStatus,
   type BookingSummary,
   type CourtAvailability,
   type CourtBookingCreateData,
+  type CourtDayState,
+  type CourtMonth,
   type CourtSlot,
   type EquipmentAvailability,
   type EquipmentBookingCreateData,
   type EquipmentCode,
 } from "@abucaynon/shared";
-import { and, asc, desc, eq, gt, inArray, like, lt, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, like, lt, or, sql, type SQL } from "drizzle-orm";
 
 import { decodeCursor, paginate } from "../../lib/cursor";
 import { errors } from "../../lib/errors";
@@ -144,6 +149,47 @@ export async function courtAvailability(db: Database, userId: string, date: stri
   return { date, bookable, ...window, slots };
 }
 
+/**
+ * Calendar markers for a month: which days are fully held and which still have
+ * free hours. Counts every resident's Pending/Booked hours and staff blocks; it
+ * never says who holds them.
+ */
+export async function courtMonth(db: Database, month: string): Promise<CourtMonth> {
+  const first = `${month}-01`;
+  if (!isRealDate(first)) throw errors.validation({ fields: { month: "validation.date" } });
+  const rules = await loadRules(db);
+  const [y, m] = month.split("-").map(Number) as [number, number];
+  const dayCount = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const monthStart = manilaAt(first, 0);
+  const monthEnd = manilaAt(addDays(first, dayCount), 0);
+
+  const rows = await db
+    .select({ startsAt: bookings.startsAt, endsAt: bookings.endsAt })
+    .from(bookings)
+    .where(
+      and(
+        eq(bookings.kind, "court"),
+        inArray(bookings.status, [...COURT_HOLDING, "blocked"]),
+        lt(bookings.startsAt, monthEnd),
+        gt(bookings.endsAt, monthStart),
+      ),
+    );
+
+  const openHours = rules.courtCloseHour - rules.courtOpenHour;
+  const days: { date: string; state: CourtDayState }[] = [];
+  for (let i = 0; i < dayCount; i++) {
+    const date = addDays(first, i);
+    let held = 0;
+    for (let hour = rules.courtOpenHour; hour < rules.courtCloseHour; hour++) {
+      const startsAt = manilaAt(date, hour);
+      const endsAt = new Date(startsAt.getTime() + HOUR);
+      if (rows.some((r) => r.startsAt < endsAt && r.endsAt > startsAt)) held++;
+    }
+    if (held > 0) days.push({ date, state: held >= openHours ? "full" : "partial" });
+  }
+  return { month, days };
+}
+
 function isExclusionViolation(err: unknown): boolean {
   const pg = (err as { code?: string; cause?: { code?: string } } | null) ?? {};
   return (pg.code ?? pg.cause?.code) === "23P01";
@@ -204,7 +250,15 @@ export async function createCourtBooking(
       }
       const [row] = await tx
         .insert(bookings)
-        .values({ kind: "court", userId: user.id, startsAt, endsAt, purpose: input.purpose ?? null, idempotencyKey })
+        .values({
+          kind: "court",
+          userId: user.id,
+          startsAt,
+          endsAt,
+          purpose: input.purpose ?? null,
+          termsVersion: input.termsVersion,
+          idempotencyKey,
+        })
         .returning({ id: bookings.id });
       if (!row) throw new Error("booking insert returned no row");
       return { id: row.id, created: true };
@@ -332,7 +386,15 @@ export async function createEquipmentBooking(
 
     const [row] = await tx
       .insert(bookings)
-      .values({ kind: "equipment", userId: user.id, startsAt, endsAt, purpose: input.purpose ?? null, idempotencyKey })
+      .values({
+        kind: "equipment",
+        userId: user.id,
+        startsAt,
+        endsAt,
+        purpose: input.purpose ?? null,
+        termsVersion: input.termsVersion,
+        idempotencyKey,
+      })
       .returning({ id: bookings.id });
     if (!row) throw new Error("booking insert returned no row");
     await tx.insert(bookingLines).values(
@@ -372,13 +434,21 @@ const summaryColumns = {
   status: bookings.status,
   startsAt: bookings.startsAt,
   endsAt: bookings.endsAt,
+  paidAt: bookings.paidAt,
   createdAt: bookings.createdAt,
 };
 
-/** The caller's bookings, newest first, cursor-paginated. */
-export async function listMyBookings(db: Database, userId: string, cursor: string | undefined, limit: number) {
+/** The caller's reservations or booked bookings, newest first, cursor-paginated. */
+export async function listMyBookings(
+  db: Database,
+  userId: string,
+  group: BookingGroup,
+  cursor: string | undefined,
+  limit: number,
+) {
   const after = decodeCursor(cursor);
-  const where: SQL[] = [eq(bookings.userId, userId)];
+  const statuses = group === "booked" ? BOOKED_STATUSES : RESERVATION_STATUSES;
+  const where: SQL[] = [eq(bookings.userId, userId), inArray(bookings.status, [...statuses])];
   if (after) {
     const older = or(lt(bookings.createdAt, after.at), and(eq(bookings.createdAt, after.at), lt(bookings.id, after.id)));
     if (older) where.push(older);
@@ -400,6 +470,7 @@ export async function listMyBookings(db: Database, userId: string, cursor: strin
         startsAt: r.startsAt.toISOString(),
         endsAt: r.endsAt.toISOString(),
         lines: lines.get(r.id) ?? [],
+        paid: r.paidAt !== null,
         createdAt: r.createdAt.toISOString(),
       }),
     ),
@@ -417,6 +488,7 @@ export async function getMyBooking(db: Database | Tx, userId: string, bookingId:
   if (!r) throw errors.notFound();
   const lines = await linesFor(db, [r.id]);
   const cancelBy = new Date(r.startsAt.getTime() - BOOKING_RULES.cancelHoursBefore * HOUR);
+  const unpaidReservation = r.status === "pending" && r.paidAt === null;
   return {
     id: r.id,
     kind: r.kind,
@@ -424,28 +496,35 @@ export async function getMyBooking(db: Database | Tx, userId: string, bookingId:
     startsAt: r.startsAt.toISOString(),
     endsAt: r.endsAt.toISOString(),
     lines: lines.get(r.id) ?? [],
+    paid: r.paidAt !== null,
     createdAt: r.createdAt.toISOString(),
     purpose: r.purpose,
     reason: r.status === "rejected" ? r.reason : null,
-    holdExpiresAt:
-      r.status === "pending" ? new Date(r.createdAt.getTime() + BOOKING_RULES.holdHours * HOUR).toISOString() : null,
-    canCancel: (r.status === "pending" || r.status === "approved") && Date.now() <= cancelBy.getTime(),
+    holdExpiresAt: unpaidReservation
+      ? new Date(r.createdAt.getTime() + BOOKING_RULES.holdHours * HOUR).toISOString()
+      : null,
+    paidAt: r.paidAt?.toISOString() ?? null,
+    canCancel: unpaidReservation && Date.now() <= cancelBy.getTime(),
     cancelBy: cancelBy.toISOString(),
   };
 }
 
-/** Residents can cancel a Pending or Approved booking up to 24h before it starts. */
+/**
+ * Residents can cancel an unpaid reservation up to 24h before it starts. Once it is
+ * paid (and after approval) it is cancelled at the hall, where the payment is settled.
+ */
 export async function cancelMyBooking(db: Database, userId: string, bookingId: string): Promise<BookingDetail> {
   if (!/^[0-9a-f-]{36}$/i.test(bookingId)) throw errors.notFound();
   return db.transaction(async (tx) => {
     const [row] = await tx
-      .select({ id: bookings.id, status: bookings.status, startsAt: bookings.startsAt })
+      .select({ id: bookings.id, status: bookings.status, startsAt: bookings.startsAt, paidAt: bookings.paidAt })
       .from(bookings)
       .where(and(eq(bookings.id, bookingId), eq(bookings.userId, userId)))
       .for("update");
     if (!row) throw errors.notFound();
     if (row.status === "cancelled") return getMyBooking(tx, userId, bookingId);
-    if (row.status !== "pending" && row.status !== "approved") throw errors.conflict("errors.bookingNotCancellable");
+    if (row.paidAt !== null || row.status === "approved") throw errors.conflict("errors.bookingPaidCancelAtHall");
+    if (row.status !== "pending") throw errors.conflict("errors.bookingNotCancellable");
     if (row.startsAt.getTime() - Date.now() < BOOKING_RULES.cancelHoursBefore * HOUR) {
       throw errors.conflict("errors.bookingCancelTooLate");
     }
@@ -455,8 +534,9 @@ export async function cancelMyBooking(db: Database, userId: string, bookingId: s
 }
 
 /**
- * Pending bookings that staff haven't decided within 48h expire and release
- * their hold. Idempotent: only rows still Pending change, so a retry is safe.
+ * Unpaid reservations not paid at the hall within 48h expire and release their
+ * hold. Paid reservations wait for approval and never expire. Idempotent: only
+ * rows still Pending and unpaid change, so a retry is safe.
  * Each resident gets an inbox notification.
  */
 export async function expirePendingBookings(db: Database, now = new Date()): Promise<number> {
@@ -464,7 +544,7 @@ export async function expirePendingBookings(db: Database, now = new Date()): Pro
     const expired = await tx
       .update(bookings)
       .set({ status: "expired", updatedAt: now })
-      .where(and(eq(bookings.status, "pending"), lt(bookings.createdAt, new Date(now.getTime() - BOOKING_RULES.holdHours * HOUR))))
+      .where(and(eq(bookings.status, "pending"), isNull(bookings.paidAt), lt(bookings.createdAt, new Date(now.getTime() - BOOKING_RULES.holdHours * HOUR))))
       .returning({ id: bookings.id, userId: bookings.userId, kind: bookings.kind });
     const notify = expired.filter((b): b is typeof b & { userId: string } => b.userId !== null);
     if (notify.length > 0) {

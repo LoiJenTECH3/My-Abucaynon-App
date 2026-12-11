@@ -11,10 +11,12 @@ const colors = {
   // Amber dark enough for AA text on white/amber-50; the bright accent is for fills only.
   warning: "#A15C00",
   error: "#D32F2F",
-  surface: "#F5F9FF",
+  // Page background: a soft sky blue so white cards and fields stand out against it.
+  surface: "#CDE6F8",
   border: "#E0E6F2",
   "text-primary": "#1A1A1A",
-  "text-secondary": "#6B7280",
+  // Darker than a plain gray so it keeps AA contrast on the blue page background.
+  "text-secondary": "#374151",
   placeholder: "#A0A7B4", // faded sample text inside empty fields
   info: "#0288D1",
   background: "#FFFFFF",
@@ -50,7 +52,8 @@ const fonts = {
 const gradients = {
   button: ["#0A6CFA", "#0447DC", "#0335CC"],
   screen: ["#EDF4FE", "#F7FAFF", "#FAFCFF"],
-  sky: ["#4CA9F2", "#93CCF8", "#D6ECFC", "#EEF6FE", "#F5FAFE"],
+  // Home backdrop: dark sky blue behind the header, fading into the page sky blue.
+  sky: ["#2E86D1", "#5FA8E2", "#93C6EE", "#B3D8F4", "#CDE6F8"],
 };
 
 // Spacing & Grid: 8-pt system, 16px side margins and gutters on mobile.

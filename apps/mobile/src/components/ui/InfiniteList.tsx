@@ -2,6 +2,7 @@ import type { InfiniteData, UseInfiniteQueryResult } from "@tanstack/react-query
 import type { ReactElement } from "react";
 import { FlatList, RefreshControl, View } from "react-native";
 
+import { useSideGutters } from "@/lib/layout";
 import { errorMessageKey } from "@/lib/api";
 import { colors, spacing } from "@/theme";
 
@@ -32,15 +33,24 @@ export function InfiniteList<T extends { id: string }>({
   bottomInset?: number;
 }) {
   const items = query.data?.pages.flatMap((p) => p.items) ?? [];
+  const gutters = useSideGutters();
   return (
     <FlatList
+      // iOS: inset the content above the floating native tab bar so the last rows
+      // can scroll clear of it (Android already lays out content above the bar).
+      contentInsetAdjustmentBehavior="automatic"
       key={`cols-${columns}`}
       numColumns={columns}
       columnWrapperStyle={columns > 1 ? { gap: spacing.sm + 4 } : undefined}
       data={items}
       keyExtractor={(item) => item.id}
       renderItem={({ item }) => renderItem(item)}
-      contentContainerStyle={{ padding: spacing.screenX, gap: spacing.sm + 4, paddingBottom: spacing.xl + bottomInset }}
+      contentContainerStyle={{
+        paddingTop: spacing.screenX,
+        ...gutters,
+        gap: spacing.sm + 4,
+        paddingBottom: spacing.xl + bottomInset,
+      }}
       ListHeaderComponent={header}
       ListHeaderComponentStyle={{ marginBottom: spacing.xs }}
       ListEmptyComponent={

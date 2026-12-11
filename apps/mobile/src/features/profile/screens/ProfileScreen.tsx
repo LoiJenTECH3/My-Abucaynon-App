@@ -11,6 +11,7 @@ import { ChoiceGroup } from "@/components/ui/ChoiceGroup";
 import { ConfirmationDialog } from "@/components/ui/ConfirmationDialog";
 import { Screen } from "@/components/ui/Screen";
 import { ErrorState, LoadingState } from "@/components/ui/StateViews";
+import { RoleBadge } from "@/components/ui/RoleBadge";
 import { VerificationBadge } from "@/components/ui/VerificationBadge";
 import { SETUP_ROUTES, setupStep } from "@/features/me/setup";
 import { useMe, useSetLocale } from "@/features/me/api";
@@ -59,7 +60,10 @@ export function ProfileScreen() {
       </Text>
 
       <Card style={{ gap: spacing.md }}>
-        <VerificationBadge state={verificationState(me.data)} />
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.xs }}>
+          <RoleBadge role={me.data.role} />
+          <VerificationBadge state={verificationState(me.data)} />
+        </View>
         {profile ? (
           <>
             <Field

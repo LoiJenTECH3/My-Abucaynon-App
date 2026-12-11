@@ -1,20 +1,24 @@
+import type { BookingGroup } from "@abucaynon/shared";
 import { router, type Href } from "expo-router";
-import { CalendarDays, ChevronRight, Tent } from "lucide-react-native";
+import { CalendarCheck, CalendarDays, ChevronRight, ScrollText, Tent } from "lucide-react-native";
 import { useState, type ComponentType, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, Text, View } from "react-native";
+import { Text, View } from "react-native";
 
+import { IconTile } from "@/components/ui/IconTile";
+import { PressableCard } from "@/components/ui/PressableCard";
 import { CourtIcon } from "@/components/icons/CourtIcon";
 import { ConfirmationDialog } from "@/components/ui/ConfirmationDialog";
 import { InfiniteList } from "@/components/ui/InfiniteList";
 import { Screen } from "@/components/ui/Screen";
 import { SectionHeader } from "@/components/ui/SectionHeader";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { EmptyState } from "@/components/ui/StateViews";
 import { useCan } from "@/features/me/api";
 import { OpenAllDayNote } from "@/features/services/components/OpenAllDayNote";
 import { useProtectedAction } from "@/features/services/useProtectedAction";
 import { useRefreshOnFocus } from "@/lib/useRefreshOnFocus";
-import { colors, radii, spacing, typography } from "@/theme";
+import { colors, spacing, typography } from "@/theme";
 
 import { useMyBookings } from "../api";
 import { BookingCard } from "../components/BookingCard";
@@ -33,46 +37,28 @@ function OptionCard({
   onPress: () => void;
 }) {
   return (
-    <Pressable
-      accessibilityRole="button"
+    <PressableCard
       accessibilityLabel={`${title}. ${body}`}
       onPress={onPress}
-      cssInterop={false}
-      style={({ pressed }) => ({
-        flexDirection: "row",
-        alignItems: "center",
-        gap: spacing.md,
-        padding: spacing.md,
-        borderRadius: radii.lg,
-        borderWidth: 1,
-        borderColor: colors.border,
-        backgroundColor: pressed ? colors["primary-surface"] : colors.background,
-      })}
+      style={{ flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.md }}
     >
-      <View
-        style={{
-          width: 56,
-          height: 56,
-          borderRadius: 16,
-          alignItems: "center",
-          justifyContent: "center",
-          backgroundColor: "#E0F2F1",
-        }}
-      >
-        <Icon size={30} color="#00695C" strokeWidth={2.25} />
-      </View>
+      <IconTile icon={Icon} color="#00695C" tint="#E0F2F1" size={56} />
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={[typography.sectionTitle, { color: colors.navy }]}>{title}</Text>
         <Text style={[typography.caption, { color: colors["text-secondary"] }]}>{body}</Text>
       </View>
       <ChevronRight size={24} color={colors.primary} />
-    </Pressable>
+    </PressableCard>
   );
 }
 
-/** Services → Book Facilities: book the court or rent equipment any time, and follow bookings already sent. */
+/**
+ * Services → Reservations & Rentals: reserve the Covered Court or rent equipment any time, then
+ * follow them in two lists: Reservations (pay at the hall, wait for approval) and Booked.
+ */
 export function BookingsScreen() {
   const { t } = useTranslation();
+  const [group, setGroup] = useState<BookingGroup>("reservations");
   const canBook = useCan("bookings.create");
   const guard = useProtectedAction("bookings.create");
   const [forbidden, setForbidden] = useState(false);
@@ -95,7 +81,23 @@ export function BookingsScreen() {
         body={t("bookings.equipmentRules")}
         onPress={() => go("/services/bookings/equipment")}
       />
+      <OptionCard
+        icon={ScrollText}
+        title={t("bookingTerms.linkTitle")}
+        body={t("bookingTerms.linkBody")}
+        onPress={() => router.push("/services/bookings/terms")}
+      />
       <SectionHeader title={t("bookings.listTitle")} />
+      <SegmentedControl
+        label={t("bookings.listTitle")}
+        value={group}
+        onChange={setGroup}
+        options={[
+          { value: "reservations", label: t("bookings.groups.reservations") },
+          { value: "booked", label: t("bookings.groups.booked") },
+        ]}
+      />
+      <Text style={[typography.caption, { color: colors["text-secondary"] }]}>{t(`bookings.groups.${group}Hint`)}</Text>
     </View>
   );
 
@@ -121,20 +123,26 @@ export function BookingsScreen() {
       </Screen>
     );
   }
-  return <BookingsList header={header} dialog={dialog} />;
+  return <BookingsList group={group} header={header} dialog={dialog} />;
 }
 
-function BookingsList({ header, dialog }: { header: ReactElement; dialog: ReactElement }) {
+function BookingsList({ group, header, dialog }: { group: BookingGroup; header: ReactElement; dialog: ReactElement }) {
   const { t } = useTranslation();
-  const list = useMyBookings();
+  const list = useMyBookings(group);
   useRefreshOnFocus(list.refetch);
+  const empty =
+    group === "booked" ? (
+      <EmptyState icon={CalendarCheck} title={t("bookings.groups.bookedEmptyTitle")} body={t("bookings.groups.bookedEmptyBody")} />
+    ) : (
+      <EmptyState icon={CalendarDays} title={t("bookings.emptyTitle")} body={t("bookings.emptyBody")} />
+    );
   return (
     <>
       <InfiniteList
         query={list}
         header={header}
         renderItem={(booking) => <BookingCard booking={booking} />}
-        empty={<EmptyState icon={CalendarDays} title={t("bookings.emptyTitle")} body={t("bookings.emptyBody")} />}
+        empty={empty}
       />
       {dialog}
     </>

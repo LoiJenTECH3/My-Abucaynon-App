@@ -1,10 +1,11 @@
-import type { BookingDetail } from "@abucaynon/shared";
+import { bookingDisplayStatus, type BookingDetail } from "@abucaynon/shared";
 import { useLocalSearchParams } from "expo-router";
-import { Building2, CircleAlert, CircleCheck, Hourglass, Tent } from "lucide-react-native";
+import { Building2, CircleAlert, CircleCheck, Hourglass, Tent, Wallet } from "lucide-react-native";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 
+import { IconTile } from "@/components/ui/IconTile";
 import { CourtIcon } from "@/components/icons/CourtIcon";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -20,7 +21,15 @@ import { colors, radii, spacing, typography } from "@/theme";
 import { useBooking, useCancelBooking } from "../api";
 import { formatBookingWhen } from "../format";
 
-function Note({ tone, icon: Icon, text }: { tone: "success" | "warning" | "error" | "primary"; icon: typeof CircleCheck; text: string }) {
+function Note({
+  tone,
+  icon: Icon,
+  text,
+}: {
+  tone: "success" | "warning" | "error" | "primary" | "info";
+  icon: typeof CircleCheck;
+  text: string;
+}) {
   const color = tone === "primary" ? colors.primary : colors[tone];
   return (
     <View
@@ -85,7 +94,8 @@ function BookingDetailView({
   const [error, setError] = useState<string | null>(null);
   const court = booking.kind === "court";
   const Icon = court ? CourtIcon : Tent;
-  const active = booking.status === "pending" || booking.status === "approved";
+  const display = bookingDisplayStatus(booking.status, booking.paid);
+  const unpaid = display === "pending";
 
   const doCancel = async () => {
     setError(null);
@@ -99,39 +109,29 @@ function BookingDetailView({
 
   return (
     <Screen edges={[]} onRefresh={onRefresh} refreshing={refreshing} contentStyle={{ gap: spacing.lg }}>
-      {sent && booking.status === "pending" ? <Note tone="success" icon={CircleCheck} text={t("bookings.detail.sent")} /> : null}
+      {sent && unpaid ? <Note tone="success" icon={CircleCheck} text={t("bookings.detail.sent")} /> : null}
 
       <Card style={{ gap: spacing.sm }}>
         <View style={{ flexDirection: "row", gap: spacing.md, alignItems: "center" }}>
-          <View
-            style={{
-              width: 56,
-              height: 56,
-              borderRadius: 16,
-              alignItems: "center",
-              justifyContent: "center",
-              backgroundColor: "#E0F2F1",
-            }}
-          >
-            <Icon size={30} color="#00695C" strokeWidth={2.25} />
-          </View>
+          <IconTile icon={Icon} color="#00695C" tint="#E0F2F1" size={56} />
           <View style={{ flex: 1, gap: 4 }}>
             <Text accessibilityRole="header" style={[typography.sectionTitle, { color: colors.navy }]}>
               {t(court ? "bookings.court" : "bookings.equipment")}
             </Text>
-            <StatusBadge kind="booking" status={booking.status} />
+            <StatusBadge kind="booking" status={display} />
           </View>
         </View>
         <Text style={[typography.body, { color: colors.navy, fontWeight: "600" }]}>{formatBookingWhen(booking)}</Text>
       </Card>
 
-      {booking.status === "pending" && booking.holdExpiresAt ? (
+      {unpaid && booking.holdExpiresAt ? (
         <Note
           tone="warning"
           icon={Hourglass}
           text={t("bookings.detail.pendingNote", { date: formatDateTime(booking.holdExpiresAt) })}
         />
       ) : null}
+      {display === "paid" ? <Note tone="info" icon={Wallet} text={t("bookings.detail.paidNote")} /> : null}
       {booking.status === "approved" ? <Note tone="success" icon={CircleCheck} text={t("bookings.detail.approvedNote")} /> : null}
       {booking.status === "rejected" ? (
         <Note
@@ -167,9 +167,13 @@ function BookingDetailView({
             {t("bookings.detail.cancelBy", { date: formatDateTime(booking.cancelBy) })}
           </Text>
         </View>
-      ) : active ? (
+      ) : unpaid ? (
         <Text style={[typography.caption, { color: colors["text-secondary"], textAlign: "center" }]}>
           {t("bookings.detail.cancelClosed")}
+        </Text>
+      ) : display === "paid" || display === "approved" ? (
+        <Text style={[typography.caption, { color: colors["text-secondary"], textAlign: "center" }]}>
+          {t("bookings.detail.cancelAtHall")}
         </Text>
       ) : null}
 

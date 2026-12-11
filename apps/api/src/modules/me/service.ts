@@ -138,7 +138,7 @@ export async function activeItems(db: Database, userId: string): Promise<ActiveI
       .orderBy(desc(reports.createdAt))
       .limit(20),
     db
-      .select({ id: bookings.id, kind: bookings.kind, status: bookings.status, date: bookings.startsAt })
+      .select({ id: bookings.id, kind: bookings.kind, status: bookings.status, paidAt: bookings.paidAt, date: bookings.startsAt })
       .from(bookings)
       .where(and(eq(bookings.userId, userId), inArray(bookings.status, [...ACTIVE_BOOKING_STATUSES])))
       .orderBy(desc(bookings.startsAt))
@@ -169,8 +169,24 @@ export async function activeItems(db: Database, userId: string): Promise<ActiveI
     ...bookingRows.map(
       (b): ActiveItem =>
         b.kind === "court"
-          ? { kind: "court_booking", id: b.id, referenceNo: null, subject: "court", status: b.status, date: b.date.toISOString() }
-          : { kind: "equipment_booking", id: b.id, referenceNo: null, subject: "equipment", status: b.status, date: b.date.toISOString() },
+          ? {
+              kind: "court_booking",
+              id: b.id,
+              referenceNo: null,
+              subject: "court",
+              status: b.status,
+              paid: b.paidAt !== null,
+              date: b.date.toISOString(),
+            }
+          : {
+              kind: "equipment_booking",
+              id: b.id,
+              referenceNo: null,
+              subject: "equipment",
+              status: b.status,
+              paid: b.paidAt !== null,
+              date: b.date.toISOString(),
+            },
     ),
   ];
   return items.sort((a, b) => b.date.localeCompare(a.date)).slice(0, 20);

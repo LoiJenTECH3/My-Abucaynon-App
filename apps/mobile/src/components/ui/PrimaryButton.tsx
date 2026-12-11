@@ -1,6 +1,7 @@
 import { LinearGradient } from "expo-linear-gradient";
 import type { ReactNode } from "react";
 import { ActivityIndicator, Pressable, Text, View, type ViewStyle } from "react-native";
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from "react-native-reanimated";
 
 import { fontFamily, gradients } from "@/theme";
 
@@ -18,7 +19,13 @@ type Props = {
   accessibilityHint?: string;
 };
 
-/** Pill button with the blue gradient (design system: Primary). Min 56dp tall. */
+const SPRING = { damping: 18, stiffness: 320, mass: 0.6 };
+
+/**
+ * Pill button with the blue gradient (design system: Primary). Min 56dp tall.
+ * A gloss on the top half and a shaded bottom edge make it look raised; it
+ * springs down when pressed (not with Reduce Motion).
+ */
 export function PrimaryButton({
   label,
   onPress,
@@ -33,6 +40,9 @@ export function PrimaryButton({
 }: Props) {
   const radius = height / 2;
   const inactive = disabled || loading;
+  const reduceMotion = useReducedMotion();
+  const scale = useSharedValue(1);
+  const animated = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
   return (
     <View
       className={className}
@@ -41,14 +51,15 @@ export function PrimaryButton({
           minHeight: height,
           borderRadius: radius,
           shadowColor: "#0A47D8",
-          shadowOpacity: inactive ? 0 : 0.3,
-          shadowRadius: 10,
-          shadowOffset: { width: 0, height: 5 },
-          elevation: inactive ? 0 : 6,
+          shadowOpacity: inactive ? 0 : 0.38,
+          shadowRadius: 14,
+          shadowOffset: { width: 0, height: 7 },
+          elevation: inactive ? 0 : 8,
         },
         style,
       ]}
     >
+      <Animated.View style={[{ flex: 1, borderRadius: radius }, animated]}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={label}
@@ -56,6 +67,12 @@ export function PrimaryButton({
         accessibilityState={{ disabled: inactive, busy: loading }}
         disabled={inactive}
         onPress={onPress}
+        onPressIn={() => {
+          if (!reduceMotion) scale.set(withSpring(0.96, SPRING));
+        }}
+        onPressOut={() => {
+          if (!reduceMotion) scale.set(withSpring(1, SPRING));
+        }}
         // NativeWind drops function styles on Pressable; opt out so this style applies.
         cssInterop={false}
         style={({ pressed }) => ({ flex: 1, borderRadius: radius, opacity: pressed ? 0.88 : 1 })}
@@ -73,8 +90,21 @@ export function PrimaryButton({
             justifyContent: "center",
             gap: 12,
             paddingHorizontal: 20,
+            borderWidth: 1,
+            borderTopColor: "rgba(255,255,255,0.45)",
+            borderLeftColor: "rgba(255,255,255,0.2)",
+            borderRightColor: "rgba(0,0,40,0.15)",
+            borderBottomColor: "rgba(0,0,40,0.3)",
+            borderBottomWidth: 2,
+            overflow: "hidden",
           }}
         >
+          {/* Gloss: light falls on the top half of the pill. */}
+          <LinearGradient
+            pointerEvents="none"
+            colors={["rgba(255,255,255,0.32)", "rgba(255,255,255,0.04)"]}
+            style={{ position: "absolute", top: 0, left: 0, right: 0, height: "52%" }}
+          />
           {loading ? <ActivityIndicator color="#FFFFFF" /> : null}
           <Text style={{ fontFamily: fontFamily.poppinsBold, fontSize, color: "#FFFFFF", textAlign: "center" }}>
             {label}
@@ -82,6 +112,7 @@ export function PrimaryButton({
           {loading ? null : trailingIcon}
         </LinearGradient>
       </Pressable>
+      </Animated.View>
     </View>
   );
 }

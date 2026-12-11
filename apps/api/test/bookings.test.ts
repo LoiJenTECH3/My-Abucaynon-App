@@ -2,11 +2,13 @@ import { randomUUID } from "node:crypto";
 
 import { bookings, createDb, notifications, users } from "@abucaynon/db";
 import {
+  BOOKING_TERMS_VERSION,
   PRIVACY_POLICY_VERSION,
   apiErrorSchema,
   bookingDetailSchema,
   bookingsPageSchema,
   courtAvailabilitySchema,
+  courtMonthSchema,
   equipmentAvailabilitySchema,
 } from "@abucaynon/shared";
 import { and, eq, inArray } from "drizzle-orm";
@@ -51,7 +53,9 @@ describe.skipIf(!url)("bookings: court + equipment", () => {
     post: (path: string, body?: object, key?: string) => {
       const r = request(app).post(path).set("x-test-user", clerkId);
       if (key) r.set("Idempotency-Key", key);
-      return r.send(body);
+      // New reservations agree to the current terms unless a test says otherwise.
+      const create = path === "/v1/bookings/court" || path === "/v1/bookings/equipment";
+      return r.send(create ? { termsVersion: BOOKING_TERMS_VERSION, ...body } : body);
     },
   });
 
@@ -83,12 +87,33 @@ describe.skipIf(!url)("bookings: court + equipment", () => {
       await as(a).post("/v1/bookings/court", { date, startHour: 6, hours: 2 }, randomUUID()).expect(201);
 
       const mine = courtAvailabilitySchema.parse((await as(a).get(`/v1/bookings/court/availability?date=${date}`).expect(200)).body);
-      expect(mine.slots).toHaveLength(16);
+      expect(mine.slots).toHaveLength(18);
       expect(mine.slots[0]?.hour).toBe(6);
-      expect(mine.slots.at(-1)?.hour).toBe(21);
+      expect(mine.slots.at(-1)?.hour).toBe(23);
       expect(mine.slots.slice(0, 2).map((s) => s.state)).toEqual(["yours", "yours"]);
       const theirs = courtAvailabilitySchema.parse((await as(b).get(`/v1/bookings/court/availability?date=${date}`).expect(200)).body);
       expect(theirs.slots.slice(0, 3).map((s) => s.state)).toEqual(["taken", "taken", "available"]);
+    });
+
+    it("marks calendar days as 'full' or 'partial' for the month", async () => {
+      const partialDay = manilaDate(57);
+      const fullDay = manilaDate(58);
+      const a = await resident();
+      const b = await resident();
+      await as(a).post("/v1/bookings/court", { date: partialDay, startHour: 9, hours: 1 }, randomUUID()).expect(201);
+      const day = courtAvailabilitySchema.parse((await as(b).get(`/v1/bookings/court/availability?date=${fullDay}`).expect(200)).body);
+      const open = day.slots[0]?.hour ?? 6;
+      await as(b).post("/v1/bookings/court", { date: fullDay, startHour: open, hours: day.slots.length }, randomUUID()).expect(201);
+
+      const states = new Map<string, string>();
+      for (const month of new Set([partialDay.slice(0, 7), fullDay.slice(0, 7)])) {
+        const body = courtMonthSchema.parse((await as(a).get(`/v1/bookings/court/month?month=${month}`).expect(200)).body);
+        for (const d of body.days) states.set(d.date, d.state);
+      }
+      expect(states.get(partialDay)).toBe("partial");
+      expect(states.get(fullDay)).toBe("full");
+
+      await as(a).get("/v1/bookings/court/month?month=2026-13").expect(400);
     });
 
     it("books consecutive hours as Pending, is idempotent, and lists it", async () => {
@@ -104,6 +129,23 @@ describe.skipIf(!url)("bookings: court + equipment", () => {
       expect(again.id).toBe(first.id);
       const page = bookingsPageSchema.parse((await as(me).get("/v1/bookings").expect(200)).body);
       expect(page.items.map((i) => i.id)).toContain(first.id);
+    });
+
+    it("refuses a reservation without agreement to the current Booking and Rental Terms", async () => {
+      const me = await resident();
+      const date = manilaDate(39);
+      for (const termsVersion of [undefined, "2000-01-01"]) {
+        const res = await as(me)
+          .post("/v1/bookings/court", { date, startHour: 7, hours: 1, termsVersion }, randomUUID())
+          .expect(400);
+        expect(errorOf(res.body).code).toBe("VALIDATION");
+      }
+      const ok = await as(me).post("/v1/bookings/court", { date, startHour: 7, hours: 1 }, randomUUID()).expect(201);
+      const [row] = await db
+        .select({ termsVersion: bookings.termsVersion })
+        .from(bookings)
+        .where(eq(bookings.id, bookingDetailSchema.parse(ok.body).id));
+      expect(row?.termsVersion).toBe(BOOKING_TERMS_VERSION);
     });
 
     it("refuses an overlapping hour with BOOKING_CONFLICT (exclusion constraint)", async () => {
@@ -134,7 +176,7 @@ describe.skipIf(!url)("bookings: court + equipment", () => {
       expect(today.status).toBe(400);
       const tooFar = await as(me).post("/v1/bookings/court", { date: manilaDate(61), startHour: 8, hours: 1 }, randomUUID());
       expect(tooFar.status).toBe(400);
-      const late = await as(me).post("/v1/bookings/court", { date: manilaDate(45), startHour: 21, hours: 2 }, randomUUID());
+      const late = await as(me).post("/v1/bookings/court", { date: manilaDate(45), startHour: 23, hours: 2 }, randomUUID());
       expect(late.status).toBe(400);
 
       await as(me).post("/v1/bookings/court", { date: manilaDate(45), startHour: 8, hours: 1 }, randomUUID()).expect(201);
@@ -166,11 +208,40 @@ describe.skipIf(!url)("bookings: court + equipment", () => {
           userId: await userId(me),
           startsAt: new Date(Date.now() + 10 * 3600_000),
           endsAt: new Date(Date.now() + 11 * 3600_000),
-          status: "approved",
         })
         .returning({ id: bookings.id });
       const late = await as(me).post(`/v1/bookings/${soon?.id}/cancel`).expect(409);
       expect(errorOf(late.body).message_key).toBe("errors.bookingCancelTooLate");
+    });
+
+    it("splits My bookings into Reservations and Booked; paid ones are cancelled at the hall", async () => {
+      const me = await resident();
+      const uid = await userId(me);
+      const start = new Date(Date.now() + 20 * 86_400_000);
+      const at = (h: number) => new Date(start.getTime() + h * 3600_000);
+      const [unpaid, paid, booked] = await db
+        .insert(bookings)
+        .values([
+          { kind: "court", userId: uid, startsAt: at(0), endsAt: at(1) },
+          { kind: "court", userId: uid, startsAt: at(2), endsAt: at(3), paidAt: new Date() },
+          { kind: "court", userId: uid, startsAt: at(4), endsAt: at(5), paidAt: new Date(), status: "approved" },
+        ])
+        .returning({ id: bookings.id });
+
+      const reservations = bookingsPageSchema.parse((await as(me).get("/v1/bookings?group=reservations").expect(200)).body);
+      expect(reservations.items.map((i) => i.id).sort()).toEqual([unpaid?.id, paid?.id].sort());
+      expect(reservations.items.find((i) => i.id === paid?.id)?.paid).toBe(true);
+      const bookedPage = bookingsPageSchema.parse((await as(me).get("/v1/bookings?group=booked").expect(200)).body);
+      expect(bookedPage.items.map((i) => i.id)).toEqual([booked?.id]);
+
+      const paidDetail = bookingDetailSchema.parse((await as(me).get(`/v1/bookings/${paid?.id}`).expect(200)).body);
+      expect(paidDetail.paidAt).not.toBeNull();
+      expect(paidDetail.holdExpiresAt).toBeNull();
+      expect(paidDetail.canCancel).toBe(false);
+      for (const id of [paid?.id, booked?.id]) {
+        const res = await as(me).post(`/v1/bookings/${id}/cancel`).expect(409);
+        expect(errorOf(res.body).message_key).toBe("errors.bookingPaidCancelAtHall");
+      }
     });
 
     it("expires Pending bookings after 48h and notifies the resident", async () => {
@@ -195,6 +266,25 @@ describe.skipIf(!url)("bookings: court + equipment", () => {
         .from(notifications)
         .where(and(eq(notifications.userId, uid), eq(notifications.entityId, old?.id ?? "")));
       expect(inbox.map((n) => n.type)).toEqual(["booking_expired"]);
+    });
+
+    it("never expires a reservation that was paid at the hall", async () => {
+      const me = await resident();
+      const start = new Date(Date.now() + 31 * 86_400_000);
+      const [paid] = await db
+        .insert(bookings)
+        .values({
+          kind: "court",
+          userId: await userId(me),
+          startsAt: start,
+          endsAt: new Date(start.getTime() + 3600_000),
+          createdAt: new Date(Date.now() - 49 * 3600_000),
+          paidAt: new Date(Date.now() - 30 * 3600_000),
+        })
+        .returning({ id: bookings.id });
+      await expirePendingBookings(db);
+      const [row] = await db.select({ status: bookings.status }).from(bookings).where(eq(bookings.id, paid?.id ?? ""));
+      expect(row?.status).toBe("pending");
     });
   });
 

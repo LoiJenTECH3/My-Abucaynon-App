@@ -14,25 +14,48 @@ const TONES: Record<Tone, { bg: string; fg: string }> = {
   neutral: { bg: "#EEF1F6", fg: "#475467" },
 };
 
-/** Pill with icon + text (design system: Status Chip). Color is never the only signal. */
-export function StatusChip({ label, icon: Icon, tone = "success" }: { label: string; icon: LucideIcon; tone?: Tone }) {
+export type ChipSize = "md" | "sm";
+
+/**
+ * Pill with icon + text (design system: Status Chip). Color is never the only signal.
+ * size "sm" is for tight rows (e.g. two chips side by side on the Home greeting card):
+ * it stays on one line and may shrink, ending in "…" at very large font scales.
+ */
+export function StatusChip({
+  label,
+  icon: Icon,
+  tone = "success",
+  size = "md",
+}: {
+  label: string;
+  icon: LucideIcon;
+  tone?: Tone;
+  size?: ChipSize;
+}) {
   const t = TONES[tone];
+  const sm = size === "sm";
   return (
     <View
       style={{
         flexDirection: "row",
         alignItems: "center",
         alignSelf: "flex-start",
-        gap: spacing.xs + 2,
+        gap: sm ? spacing.xs : spacing.xs + 2,
         backgroundColor: t.bg,
         borderRadius: radii.pill,
-        paddingVertical: spacing.xs + 2,
-        paddingHorizontal: spacing.md - 4,
+        paddingVertical: sm ? spacing.xs : spacing.xs + 2,
+        paddingHorizontal: sm ? spacing.sm : spacing.md - 4,
         maxWidth: "100%",
+        flexShrink: sm ? 1 : undefined,
       }}
     >
-      <Icon size={18} color={t.fg} strokeWidth={2.5} />
-      <Text style={[typography.label, { color: t.fg, flexShrink: 1 }]}>{label}</Text>
+      <Icon size={sm ? 14 : 18} color={t.fg} strokeWidth={2.5} />
+      <Text
+        numberOfLines={sm ? 1 : undefined}
+        style={[typography.label, sm && { fontSize: 12, lineHeight: 16 }, { color: t.fg, flexShrink: 1 }]}
+      >
+        {label}
+      </Text>
     </View>
   );
 }

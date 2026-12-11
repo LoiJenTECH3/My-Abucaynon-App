@@ -2,11 +2,13 @@ import type { ReportSummary } from "@abucaynon/shared";
 import { router } from "expo-router";
 import { ChevronRight, ImageIcon, MapPin } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
-import { Pressable, Text, View } from "react-native";
+import { Text, View } from "react-native";
 
+import { IconTile } from "@/components/ui/IconTile";
+import { PressableCard } from "@/components/ui/PressableCard";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { formatDate } from "@/lib/format";
-import { colors, radii, spacing, typography } from "@/theme";
+import { colors, spacing, typography } from "@/theme";
 
 import { CATEGORY_ICONS } from "../categoryIcons";
 
@@ -19,35 +21,13 @@ export function ReportCard({ report }: { report: ReportSummary }) {
   const status = t(`status.report.${report.status}`);
 
   return (
-    <Pressable
-      accessibilityRole="button"
+    <PressableCard
       accessibilityLabel={[title, status, date, report.purokName].join(". ")}
       accessibilityHint={t("activeItems.viewDetails")}
       onPress={() => router.push({ pathname: "/services/reports/[id]", params: { id: report.id } })}
-      cssInterop={false}
-      style={({ pressed }) => ({
-        flexDirection: "row",
-        alignItems: "center",
-        gap: spacing.md,
-        padding: spacing.md,
-        borderRadius: radii.lg,
-        borderWidth: 1,
-        borderColor: colors.border,
-        backgroundColor: pressed ? colors["primary-surface"] : colors.background,
-      })}
+      style={{ flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.md }}
     >
-      <View
-        style={{
-          width: 48,
-          height: 48,
-          borderRadius: 14,
-          alignItems: "center",
-          justifyContent: "center",
-          backgroundColor: colors["warning-surface"],
-        }}
-      >
-        <Icon size={26} color={colors.warning} strokeWidth={2.25} />
-      </View>
+      <IconTile icon={Icon} color={colors.warning} tint={colors["warning-surface"]} size={48} />
       <View style={{ flex: 1, gap: 4 }}>
         <Text style={[typography.label, { color: colors.navy }]}>{title}</Text>
         <StatusBadge kind="report" status={report.status} />
@@ -74,6 +54,6 @@ export function ReportCard({ report }: { report: ReportSummary }) {
         ) : null}
       </View>
       <ChevronRight size={22} color={colors["text-secondary"]} />
-    </Pressable>
+    </PressableCard>
   );
 }

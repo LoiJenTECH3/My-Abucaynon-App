@@ -26,7 +26,7 @@ Propose any change and let the user decide. Use exactly these packages:
 | Styling | NativeWind 4 + Tailwind 3 | Fall back to a StyleSheet token system only if the Sprint 0 spike fails. |
 | Client data | TanStack Query (server state), Zustand (UI state), React Hook Form + Zod (forms) | |
 | i18n / icons | i18next (EN + FIL); lucide-react-native for in-screen icons | Tab bar icons use SF Symbols / Material Symbols. |
-| Auth | **Clerk**: `@clerk/expo` (app), `@clerk/express` (API) | Not the old `@clerk/clerk-expo`. Sign-in is **email + password** (the email is confirmed with a 6-digit code at sign-up; Forgot Password uses an emailed code), plus Google and Apple. The mobile number is profile data, not a login: phone OTP is deferred because Clerk's free plan has no SMS. |
+| Auth | **Clerk**: `@clerk/expo` (app), `@clerk/express` (API) | Not the old `@clerk/clerk-expo`. Sign-in is **email + password** (the email is confirmed with a 6-digit code at sign-up; Forgot Password uses an emailed code), plus Google, Apple and Facebook (Facebook always uses Clerk's browser SSO). The mobile number is profile data, not a login: phone OTP is deferred because Clerk's free plan has no SMS. |
 | API | Node + **Express 5**, REST under `/v1` | Zod validation, Helmet, CORS, Upstash Redis rate limits. |
 | Database | **PostgreSQL on Neon** | Use the pooled connection string for the API and the direct one for migrations. |
 | ORM | **Drizzle ORM + Drizzle Kit** | Schema, migrations and seed live in `packages/db`. |
@@ -134,10 +134,11 @@ Docs: https://docs.expo.dev/router/advanced/native-tabs/
   - Assignment goes by committee, and Tanod see only reports assigned to them.
 - **Lost & Found:** claims are staff-mediated and residents never see each other's PII. Posts auto-archive after 30 days and can be renewed once.
 - **Bookings:**
-  - Court in 1-hour slots from 6:00–22:00.
+  - Court in 1-hour slots from 6:00–24:00 (midnight).
   - Equipment by whole days, picked up at the hall.
-  - Pending bookings hold the slot and expire after 48h.
-  - Book 1–60 days ahead; cancel at least 24h before.
+  - Reservation → paid at the hall (staff mark `paid_at`, no amounts) → approved, shown as **Booked**. Staff approve only paid bookings.
+  - Pending bookings hold the slot; unpaid ones expire after 48h, paid ones never do.
+  - Book 1–60 days ahead. Residents cancel only unpaid reservations, at least 24h before; paid ones are cancelled at the hall.
   - At most 2 active court bookings and 1 active equipment booking per resident.
 - **Activities:** a "Remind me" toggle sends a push the day before. No RSVP.
 - **Privacy (RA 10173):** versioned consent before the profile is created. Deleting an account scrubs PII (including ImageKit files that belong to the user) and keeps records under a pseudonymous ID.

@@ -57,7 +57,7 @@ export function HomeScreen() {
         locations={[0, 0.18, 0.32, 0.45, 1]}
         style={{ position: "absolute", top: 0, left: 0, right: 0, height: 420 }}
       />
-      <Screen background="transparent" onRefresh={() => void onRefresh()} refreshing={refreshing} contentStyle={{ gap: spacing.lg }}>
+      <Screen background="transparent" onRefresh={() => void onRefresh()} refreshing={refreshing} contentStyle={{ gap: spacing.md }}>
         <AppHeader unread={unread.data?.count ?? 0} onBellPress={() => router.push("/notifications")} />
 
         {me.data ? <GreetingCard me={me.data} onPress={() => router.push("/profile")} /> : null}

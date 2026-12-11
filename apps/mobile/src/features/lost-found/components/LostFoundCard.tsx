@@ -2,8 +2,9 @@ import type { LostFoundItem, LostFoundStatus } from "@abucaynon/shared";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
-import { Pressable, Text, View } from "react-native";
+import { Text, View } from "react-native";
 
+import { PressableCard } from "@/components/ui/PressableCard";
 import { formatDate } from "@/lib/format";
 import { colors, radii, spacing, typography } from "@/theme";
 
@@ -41,21 +42,11 @@ export function LostFoundCard({ item, status = "open" }: { item: LostFoundItem; 
   const found = item.type === "found";
 
   return (
-    <Pressable
-      accessibilityRole="button"
+    <PressableCard
       accessibilityLabel={[typeLabel, item.title, statusLabel, item.locationText, date].join(". ")}
       accessibilityHint={t("lostFound.openHint")}
       onPress={() => router.push({ pathname: "/services/lost-found/[id]", params: { id: item.id } })}
-      cssInterop={false}
-      style={({ pressed }) => ({
-        flex: 1,
-        maxWidth: "48.5%",
-        overflow: "hidden",
-        borderRadius: radii.lg,
-        borderWidth: 1,
-        borderColor: pressed ? colors.primary : colors.border,
-        backgroundColor: colors.background,
-      })}
+      containerStyle={{ flex: 1, maxWidth: "48.5%" }}
     >
       {item.thumbUrl ? (
         <Image
@@ -63,13 +54,15 @@ export function LostFoundCard({ item, status = "open" }: { item: LostFoundItem; 
           contentFit="cover"
           transition={150}
           accessibilityIgnoresInvertColors
-          style={{ width: "100%", aspectRatio: 1, backgroundColor: colors.border }}
+          style={{ width: "100%", aspectRatio: 1, backgroundColor: colors.border, borderTopLeftRadius: radii.lg - 1, borderTopRightRadius: radii.lg - 1 }}
         />
       ) : (
         <View
           style={{
             width: "100%",
             aspectRatio: 1,
+            borderTopLeftRadius: radii.lg - 1,
+            borderTopRightRadius: radii.lg - 1,
             alignItems: "center",
             justifyContent: "center",
             backgroundColor: found ? colors["success-surface"] : colors["warning-surface"],
@@ -91,6 +84,6 @@ export function LostFoundCard({ item, status = "open" }: { item: LostFoundItem; 
           <Pill text={statusLabel} tone={status === "open" ? "info" : "neutral"} />
         </View>
       </View>
-    </Pressable>
+    </PressableCard>
   );
 }

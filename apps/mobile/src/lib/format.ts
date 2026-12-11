@@ -21,6 +21,11 @@ export function formatTime(iso: string): string {
   return new Intl.DateTimeFormat(locale(), { timeZone: TIMEZONE, hour: "numeric", minute: "2-digit" }).format(new Date(iso));
 }
 
+/** Hour only, e.g. "6 AM": for compact time grids. */
+export function formatHour(iso: string): string {
+  return new Intl.DateTimeFormat(locale(), { timeZone: TIMEZONE, hour: "numeric" }).format(new Date(iso));
+}
+
 /** Hour of day (0–23) in Asia/Manila, for the greeting. */
 export function manilaHour(now = new Date()): number {
   return Number(new Intl.DateTimeFormat("en-US", { timeZone: TIMEZONE, hour: "numeric", hourCycle: "h23" }).format(now));

@@ -63,7 +63,7 @@ export function SelectField<T extends string | number>({
       ) : null}
 
       <Modal visible={open} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setOpen(false)}>
-        <SafeAreaView style={{ flex: 1, backgroundColor: colors.surface }} edges={["top", "bottom"]}>
+        <SafeAreaView style={{ flex: 1, backgroundColor: colors.surface }} edges={["top", "bottom", "left", "right"]}>
           <View
             style={{
               flexDirection: "row",

@@ -144,7 +144,7 @@ export async function seed(databaseUrl: string) {
           { key: "booking.max_days_ahead", value: 60 },
           { key: "booking.max_active_court", value: 2 },
           { key: "booking.max_active_equipment", value: 1 },
-          { key: "court.hours", value: { open: "06:00", close: "22:00" } },
+          { key: "court.hours", value: { open: "06:00", close: "24:00" } },
         ])
         .onConflictDoNothing();
 

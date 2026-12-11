@@ -34,3 +34,13 @@ export function AppleIcon({ size = 26 }: { size?: number }) {
     </Svg>
   );
 }
+
+/** Facebook "f" logo: white glyph on the brand-blue circle. */
+export function FacebookIcon({ size = 26 }: { size?: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 48 48">
+      <Path fill="#1877F2" d="M48 24C48 10.75 37.25 0 24 0S0 10.75 0 24c0 11.98 8.77 21.9 20.25 23.7V30.94h-6.1V24h6.1v-5.29c0-6.02 3.58-9.34 9.07-9.34 2.63 0 5.38.47 5.38.47v5.91h-3.03c-2.98 0-3.92 1.85-3.92 3.75V24h6.66l-1.06 6.94h-5.6V47.7C39.23 45.9 48 35.98 48 24z" />
+      <Path fill="#FFFFFF" d="M33.35 30.94 34.41 24h-6.66v-4.5c0-1.9.93-3.75 3.92-3.75h3.03V9.84s-2.75-.47-5.38-.47c-5.49 0-9.07 3.32-9.07 9.34V24h-6.1v6.94h6.1V47.7a24.2 24.2 0 0 0 7.5 0V30.94h5.6z" />
+    </Svg>
+  );
+}

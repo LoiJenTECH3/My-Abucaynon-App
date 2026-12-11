@@ -17,6 +17,7 @@ import { Text, View } from "react-native";
 import { ChoiceGroup } from "@/components/ui/ChoiceGroup";
 import { FilterChips } from "@/components/ui/FilterChips";
 import { FormField } from "@/components/ui/FormField";
+import { MonthCalendar } from "@/components/ui/MonthCalendar";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { Screen } from "@/components/ui/Screen";
 import { PhotoPicker } from "@/features/reports/components/PhotoPicker";
@@ -43,6 +44,8 @@ export function NewLostFoundScreen() {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const today = manilaDate(0);
   const yesterday = manilaDate(1);
+  /** The calendar goes back one year. */
+  const oldestDay = manilaDate(365);
 
   const { control, handleSubmit, setError, formState } = useForm<LostFoundCreateInput, unknown, LostFoundCreateData>({
     resolver: zodResolver(lostFoundCreateSchema),
@@ -189,18 +192,16 @@ export function NewLostFoundScreen() {
               ]}
             />
             {field.value !== today && field.value !== yesterday ? (
-              <FormField
-                label={t("lostFound.form.date")}
-                placeholder={t("lostFound.form.datePlaceholder")}
-                hint={t("lostFound.form.dateHint")}
-                value={field.value}
-                onChangeText={field.onChange}
-                onBlur={field.onBlur}
-                error={err("happenedOn")}
-                keyboardType="numbers-and-punctuation"
-                maxLength={10}
-                autoCorrect={false}
-              />
+              <View style={{ gap: spacing.xs }}>
+                <Text style={[typography.label, { color: colors.ink }]}>{t("lostFound.form.date")}</Text>
+                <MonthCalendar value={field.value} onChange={field.onChange} minDate={oldestDay} maxDate={today} />
+                {err("happenedOn") ? (
+                  <View accessibilityRole="alert" style={{ flexDirection: "row", gap: spacing.xs, alignItems: "flex-start" }}>
+                    <CircleAlert size={18} color={colors.error} strokeWidth={2.5} style={{ marginTop: 2 }} />
+                    <Text style={[typography.caption, { color: colors.error, flex: 1 }]}>{err("happenedOn")}</Text>
+                  </View>
+                ) : null}
+              </View>
             ) : null}
           </View>
         )}

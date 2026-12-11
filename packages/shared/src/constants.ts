@@ -6,6 +6,13 @@ export const PRIVACY_POLICY_VERSION = "2026-12-08";
 export const PRIVACY_POLICY_EFFECTIVE = "2026-12-08";
 
 /**
+ * Version of the Booking and Rental Terms (Covered Court and equipment). Every new
+ * reservation must send this exact value, so each booking records which terms the
+ * resident agreed to. Bump it when the terms text changes.
+ */
+export const BOOKING_TERMS_VERSION = "2026-12-10";
+
+/**
  * Data Protection Officer contact for the policy. The barangay must name its DPO
  * (PLAN.md prerequisites); until then the policy points residents to the hall.
  * Set this to the DPO's official email once the barangay provides it.

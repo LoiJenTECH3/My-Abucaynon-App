@@ -11,7 +11,7 @@ import { badgeCount } from "@/lib/format";
  */
 const TAB_COLORS = {
   home: { color: "#1557B0", tint: "#E3EEFC" }, // blue: Clearances & Certificates
-  services: { color: "#00695C", tint: "#E0F2F1" }, // teal: Book Facilities
+  services: { color: "#00695C", tint: "#E0F2F1" }, // teal: Reservations & Rentals
   notifications: { color: "#A15C00", tint: "#FFF4DC" }, // amber: alerts
   profile: { color: "#2E7D32", tint: "#E8F5E9" }, // green: verified resident
 } as const;

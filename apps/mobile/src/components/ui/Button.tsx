@@ -2,6 +2,7 @@ import type { LucideIcon } from "lucide-react-native";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 
 import { colors, radii, spacing, typography } from "@/theme";
+import { mixColor } from "@/theme/elevation";
 
 type Variant = "primary" | "secondary" | "text" | "danger";
 
@@ -45,6 +46,8 @@ const DISABLED = { bg: "#C9D1DE", border: "#C9D1DE", fg: "#FFFFFF" };
 /**
  * Design-system button: Primary (filled), Secondary (outlined), Text, and Danger
  * (outlined red, for destructive actions such as Log Out). 56dp tall, icon + label.
+ * Raised look: a thick shaded bottom edge and a shadow; pressing pushes it down
+ * (the button moves 2dp and the edge and shadow shrink), like a real key.
  */
 export function Button({
   label,
@@ -57,6 +60,8 @@ export function Button({
   const p = PALETTE[variant];
   const inactive = disabled || loading;
   const isDisabledLook = disabled && !loading && variant !== "text";
+  const raised = variant !== "text" && !isDisabledLook;
+  const edge = mixColor(isDisabledLook ? DISABLED.border : p.border, "#0B1468", 0.35);
 
   return (
     <Pressable
@@ -73,6 +78,14 @@ export function Button({
         borderRadius: radii.md,
         borderWidth: variant === "text" ? 0 : 1.5,
         borderColor: isDisabledLook ? DISABLED.border : p.border,
+        borderBottomWidth: variant === "text" ? 0 : pressed ? 1.5 : 4,
+        borderBottomColor: variant === "text" ? "transparent" : edge,
+        transform: [{ translateY: raised && pressed ? 2.5 : 0 }],
+        shadowColor: variant === "danger" ? colors.error : "#0B2A6B",
+        shadowOpacity: raised ? (pressed ? 0.08 : 0.18) : 0,
+        shadowRadius: pressed ? 3 : 8,
+        shadowOffset: { width: 0, height: pressed ? 1 : 4 },
+        elevation: raised ? (pressed ? 1 : 4) : 0,
         backgroundColor: isDisabledLook ? DISABLED.bg : pressed || loading ? p.bgPressed : p.bg,
         paddingHorizontal: spacing.lg,
         alignItems: "center",

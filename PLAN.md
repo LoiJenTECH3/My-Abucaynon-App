@@ -71,6 +71,7 @@ How to use: when an item is done (merged, CI green, QA-checked), change `- [ ]` 
 
 - [x] Clerk sign-up / sign-in screens (custom, large text), matched to `design/Authentication-Flow.png`: email + password Log In with Remember me, Sign Up (name, email, mobile, password) + email code, Forgot Password (emailed code → new password), public Terms / Privacy pages (2026-12-08, not yet committed)
 - [x] Google + Apple sign-in on the `(auth)` Sign In and Sign Up screens: one shared `useSocialSignIn` hook, native sheets in dev builds, browser SSO fallback (2026-12-08, not yet committed)
+- [x] Facebook sign-in button on Log In via Clerk browser SSO (`oauth_facebook`), EN + FIL strings (2026-12-11, not yet committed; needs Facebook enabled on the Clerk instance)
 - [x] API auth chain: Clerk middleware → load user (lazy upsert) → permission check → verified check (2026-12-08, not yet committed)
 - [x] `GET /v1/me` (user, profile, role, permissions, verified, consentRequired) (2026-12-08, not yet committed)
 - [x] Data privacy consent screen + `POST /v1/me/consent` (versioned) (2026-12-08, not yet committed)
@@ -161,7 +162,7 @@ How to use: when an item is done (merged, CI green, QA-checked), change `- [ ]` 
 - [x] Migration: `btree_gist` + court exclusion constraint (incl. blocked periods)
 - [x] Map conflict error (23P01) to `BOOKING_CONFLICT`
 - [x] `GET /v1/court/availability` (served at `/v1/bookings/court/availability`)
-- [ ] Calendar: month view → day view with hourly slots (6:00–22:00)
+- [ ] Calendar: month view → day view with hourly slots (6:00–24:00)
 - [x] Select consecutive slots + booking form
 - [x] Settings-driven limits (1–60 days ahead, max 2 active, hours)
 - [ ] Staff block dates / slots
@@ -176,7 +177,7 @@ How to use: when an item is done (merged, CI green, QA-checked), change `- [ ]` 
 - [x] Pending holds inventory; 48h auto-expire job (Inngest singleton instead of an advisory lock, per AGENTS.md)
 - [x] Resident cancel (≥24h before start)
 - [x] My Bookings list + booking detail
-- [ ] Staff bookings calendar: approve / reject / picked up / returned / completed
+- [ ] Staff bookings calendar: mark paid (at the hall) / approve (paid only) / reject / picked up / returned / completed
 - [x] Test: concurrent over-allocation, 48h expiry
 - [ ] Maestro flow 5 (book court / rent equipment)
 - [ ] QA checklist passed

@@ -25,7 +25,7 @@ export function CrashScreen({ error, retry }: ErrorBoundaryProps) {
   }, [error]);
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.surface }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.surface }} edges={["top", "bottom", "left", "right"]}>
       <View style={{ flex: 1, justifyContent: "center", padding: spacing.lg, gap: spacing.md }}>
         <View
           style={{

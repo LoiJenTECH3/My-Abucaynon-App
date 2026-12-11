@@ -1,4 +1,4 @@
-import { BOOKING_RULES, EQUIPMENT_CODES, type EquipmentCode } from "@abucaynon/shared";
+import { BOOKING_RULES, BOOKING_TERMS_VERSION, EQUIPMENT_CODES, type EquipmentCode } from "@abucaynon/shared";
 import * as Crypto from "expo-crypto";
 import { router } from "expo-router";
 import { Building2, CircleAlert, Tent } from "lucide-react-native";
@@ -6,8 +6,10 @@ import { useState, type ComponentType } from "react";
 import { useTranslation } from "react-i18next";
 import { ScrollView, Text, View } from "react-native";
 
+import { useSideGutters } from "@/lib/layout";
 import { ChairIcon } from "@/components/icons/ChairIcon";
 import { TableIcon } from "@/components/icons/TableIcon";
+import { MonthCalendar } from "@/components/ui/MonthCalendar";
 import { ConfirmationDialog } from "@/components/ui/ConfirmationDialog";
 import { FloatingFooter } from "@/components/ui/FloatingFooter";
 import { FormField } from "@/components/ui/FormField";
@@ -20,9 +22,9 @@ import { useRefreshOnFocus } from "@/lib/useRefreshOnFocus";
 import { colors, radii, spacing, typography } from "@/theme";
 
 import { useCreateEquipmentBooking, useEquipmentAvailability } from "../api";
+import { TermsAgreement } from "../components/TermsAgreement";
 import { linesSummary } from "../components/BookingCard";
 import { Stepper } from "../components/Stepper";
-import { WeekStrip } from "../components/WeekStrip";
 import { addDays, formatDay } from "../format";
 
 type IconComponent = ComponentType<{ size?: number; color?: string; strokeWidth?: number }>;
@@ -42,6 +44,7 @@ type Quantities = Partial<Record<EquipmentCode, number>>;
  */
 export function EquipmentBookingScreen() {
   const { t } = useTranslation();
+  const gutters = useSideGutters();
   const minDate = manilaDate(-BOOKING_RULES.minDaysAhead);
   const maxDate = manilaDate(-BOOKING_RULES.maxDaysAhead);
   const [startDate, setStartDate] = useState(minDate);
@@ -49,6 +52,7 @@ export function EquipmentBookingScreen() {
   const [qty, setQty] = useState<Quantities>({});
   const [footerHeight, setFooterHeight] = useState(0);
   const [purpose, setPurpose] = useState("");
+  const [agreed, setAgreed] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [idempotencyKey, setIdempotencyKey] = useState(() => Crypto.randomUUID());
@@ -73,7 +77,7 @@ export function EquipmentBookingScreen() {
   const book = async () => {
     try {
       const booking = await create.mutateAsync({
-        input: { startDate, endDate, lines, purpose: purpose.trim() || undefined },
+        input: { startDate, endDate, lines, purpose: purpose.trim() || undefined, termsVersion: BOOKING_TERMS_VERSION },
         idempotencyKey,
       });
       setConfirming(false);
@@ -89,12 +93,13 @@ export function EquipmentBookingScreen() {
     <View style={{ flex: 1, backgroundColor: colors.surface }}>
       <ScrollView
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ padding: spacing.screenX, gap: spacing.md, paddingBottom: footerHeight + spacing.md }}
+        contentContainerStyle={{ paddingTop: spacing.screenX, ...gutters, gap: spacing.md, paddingBottom: footerHeight + spacing.md }}
         scrollIndicatorInsets={{ bottom: footerHeight }}
       >
         <SectionHeader title={t("bookings.equipmentForm.firstDay")} />
-        <WeekStrip
+        <MonthCalendar
           value={startDate}
+          rangeEnd={endDate}
           onChange={(next) => {
             setStartDate(next);
             touched();
@@ -225,6 +230,8 @@ export function EquipmentBookingScreen() {
           </Text>
         </View>
 
+        <TermsAgreement agreed={agreed} onChange={setAgreed} />
+
         {error ? (
           <View
             accessibilityRole="alert"
@@ -245,7 +252,7 @@ export function EquipmentBookingScreen() {
       <FloatingFooter onHeight={setFooterHeight}>
         <PrimaryButton
           label={lines.length > 0 ? t("bookings.equipmentForm.submit") : t("bookings.equipmentForm.pickItems")}
-          disabled={lines.length === 0}
+          disabled={lines.length === 0 || !agreed}
           onPress={() => setConfirming(true)}
         />
       </FloatingFooter>

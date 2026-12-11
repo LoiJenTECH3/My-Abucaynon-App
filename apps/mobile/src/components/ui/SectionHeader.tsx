@@ -1,9 +1,10 @@
 import { ChevronRight } from "lucide-react-native";
+import { LinearGradient } from "expo-linear-gradient";
 import { Pressable, Text, View } from "react-native";
 
-import { colors, spacing, typography } from "@/theme";
+import { colors, gradients, spacing, typography } from "@/theme";
 
-/** Section title with an optional "See all" link (48dp tap target). */
+/** Section title with a gradient accent bar and an optional "See all" link (48dp tap target). */
 export function SectionHeader({
   title,
   actionLabel,
@@ -17,9 +18,17 @@ export function SectionHeader({
 }) {
   return (
     <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" }}>
-      <Text accessibilityRole="header" style={[typography.sectionTitle, { color: colors.navy, flexShrink: 1 }]}>
-        {title}
-      </Text>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm, flexShrink: 1 }}>
+        <LinearGradient
+          colors={gradients.button}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 0, y: 1 }}
+          style={{ width: 5, alignSelf: "stretch", minHeight: 22, borderRadius: 3 }}
+        />
+        <Text accessibilityRole="header" style={[typography.sectionTitle, { color: colors.navy, flexShrink: 1 }]}>
+          {title}
+        </Text>
+      </View>
       {actionLabel && onAction ? (
         <Pressable
           accessibilityRole="link"

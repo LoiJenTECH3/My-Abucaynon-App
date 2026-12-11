@@ -2,7 +2,8 @@
  * DEMO DATA ONLY. For local and dev-branch demos; never run against production.
  *   pnpm --filter @abucaynon/db seed:demo
  *
- * - Always: sample announcements, activities and 3 lost & found posts.
+ * - Always: sample announcements, activities, 3 lost & found posts, a court block
+ *   and 5 Booked court reservations in December 2026.
  * - With SEED_DEMO_CLERK_ID (a Clerk user who has opened the app once, so their
  *   `users` row exists): 3 document requests, 3 reports (each in a different
  *   status, with its status history), bookings and notifications for them.
@@ -159,6 +160,33 @@ async function main() {
       startsAt: at(5, 6),
       endsAt: at(5, 9),
     });
+
+    // 5 Booked court reservations by other residents in December 2026 (no user
+    // attached, so every resident sees them as "Booked"). Two take the whole day so
+    // the calendar shows both "fully booked" and "some hours free" days. Rows that
+    // would overlap a real booking are skipped (exclusion constraint).
+    const decemberCourt: { date: string; from: number; to: number; purpose: string }[] = [
+      { date: "2026-12-14", from: 6, to: 24, purpose: "Barangay Christmas sports fest" },
+      { date: "2026-12-18", from: 17, to: 21, purpose: "Purok 3 basketball league" },
+      { date: "2026-12-20", from: 8, to: 12, purpose: "Zumba for seniors" },
+      { date: "2026-12-27", from: 6, to: 24, purpose: "Year-end basketball tournament finals" },
+      { date: "2026-12-30", from: 13, to: 17, purpose: "Purok 7 family day" },
+    ];
+    const manila = (date: string, hour: number) => new Date(`${date}T${String(hour).padStart(2, "0")}:00:00+08:00`);
+    for (const b of decemberCourt) {
+      await db
+        .insert(bookings)
+        .values({
+          kind: "court",
+          userId: null,
+          status: "approved",
+          purpose: `${DEMO} ${b.purpose}`,
+          startsAt: manila(b.date, b.from),
+          endsAt: manila(b.date, b.to),
+          paidAt: new Date(),
+        })
+        .onConflictDoNothing();
+    }
 
     const clerkId = process.env.SEED_DEMO_CLERK_ID;
     if (!clerkId) {

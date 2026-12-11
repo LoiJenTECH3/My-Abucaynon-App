@@ -1,4 +1,4 @@
-import type { ActiveItem } from "@abucaynon/shared";
+import { bookingDisplayStatus, type ActiveItem } from "@abucaynon/shared";
 import { useLocalSearchParams } from "expo-router";
 import { Check, ClipboardList } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
@@ -19,8 +19,8 @@ import { activeItemTitle } from "../components/ActiveTransactionCard";
 const STEPS: Record<ActiveItem["kind"], string[]> = {
   request: ["submitted", "under_review", "ready_for_pickup", "released"],
   report: ["received", "assigned", "in_progress", "resolved", "closed"],
-  court_booking: ["pending", "approved", "in_use", "completed"],
-  equipment_booking: ["pending", "approved", "picked_up", "returned"],
+  court_booking: ["pending", "paid", "approved", "in_use", "completed"],
+  equipment_booking: ["pending", "paid", "approved", "picked_up", "returned"],
 };
 
 const statusGroup = (kind: ActiveItem["kind"]) => (kind.endsWith("booking") ? "booking" : kind);
@@ -48,7 +48,9 @@ export function ActiveItemDetailScreen() {
   }
 
   const steps = STEPS[item.kind];
-  const current = steps.indexOf(item.status);
+  const shownStatus =
+    item.kind === "court_booking" || item.kind === "equipment_booking" ? bookingDisplayStatus(item.status, item.paid) : item.status;
+  const current = steps.indexOf(shownStatus);
   const group = statusGroup(item.kind);
 
   return (
@@ -70,7 +72,7 @@ export function ActiveItemDetailScreen() {
         ) : item.kind === "report" ? (
           <StatusBadge kind="report" status={item.status} />
         ) : (
-          <StatusBadge kind="booking" status={item.status} />
+          <StatusBadge kind="booking" status={bookingDisplayStatus(item.status, item.paid)} />
         )}
       </Card>
 

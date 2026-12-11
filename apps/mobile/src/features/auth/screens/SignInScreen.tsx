@@ -9,23 +9,39 @@ import { Controller, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { Text, TextInput, View } from "react-native";
 
-import { useSessionPrefs } from "@/stores/session";
+import { useSessionPrefs, type SocialProvider } from "@/stores/session";
 
 import { authImages } from "../assets";
 import { clerkErrorKey, navigateAfterAuth } from "../clerk";
 import { AuthCheckbox } from "../components/AuthCheckbox";
 import { AuthScreen } from "../components/AuthScreen";
 import { AuthTextField } from "../components/AuthTextField";
-import { AppleIcon, GoogleIcon } from "../components/BrandIcons";
+import { AppleIcon, FacebookIcon, GoogleIcon } from "../components/BrandIcons";
 import { OUTLINE_BUTTON_ICON_SIZE, OutlineButton } from "../components/OutlineButton";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { TextLink } from "../components/TextLink";
 import { useSocialSignIn } from "../hooks/useSocialSignIn";
 
-/** Log In with email + password (Clerk `signIn.password`), or Google / Apple. */
+/** Default order of the social buttons. */
+const SOCIAL_PROVIDERS: readonly SocialProvider[] = ["apple", "google", "facebook"];
+
+const SOCIAL_ICONS: Record<SocialProvider, (props: { size?: number }) => React.JSX.Element> = {
+  apple: AppleIcon,
+  google: GoogleIcon,
+  facebook: FacebookIcon,
+};
+
+/** The "Recent" button moves to the top; the others keep the default order. */
+function socialOrder(recent: SocialProvider | null): SocialProvider[] {
+  if (!recent) return [...SOCIAL_PROVIDERS];
+  return [recent, ...SOCIAL_PROVIDERS.filter((p) => p !== recent)];
+}
+
+/** Log In with email + password (Clerk `signIn.password`), or Google / Apple / Facebook. */
 export function SignInScreen() {
   const { t } = useTranslation();
   const { signInWith, pending, failed } = useSocialSignIn();
+  const lastSocialProvider = useSessionPrefs((st) => st.lastSocialProvider);
   const { signIn, fetchStatus } = useSignIn();
   const setRememberMe = useSessionPrefs((s) => s.setRememberMe);
   const [errorKey, setErrorKey] = useState<string | null>(null);
@@ -49,6 +65,8 @@ export function SignInScreen() {
       setErrorKey(clerkErrorKey(error));
       return;
     }
+    // Email + password worked, so no social button is the "Recent" one any more.
+    useSessionPrefs.getState().setLastSocialProvider(null);
 
     if (signIn.status === "complete") {
       await signIn.finalize({ navigate: navigateAfterAuth });
@@ -200,21 +218,21 @@ export function SignInScreen() {
 
       <Text className="mt-[8px] text-center font-inter-medium text-[20px] leading-[26px] text-ink">{t("common.or")}</Text>
 
-      <View className="mt-[8px] gap-[11px]">
-        <OutlineButton
-          label={t("signIn.google")}
-          icon={<GoogleIcon size={OUTLINE_BUTTON_ICON_SIZE} />}
-          loading={pending === "google"}
-          disabled={pending !== null || busy}
-          onPress={() => void signInWith("google")}
-        />
-        <OutlineButton
-          label={t("signIn.apple")}
-          icon={<AppleIcon size={OUTLINE_BUTTON_ICON_SIZE} />}
-          loading={pending === "apple"}
-          disabled={pending !== null || busy}
-          onPress={() => void signInWith("apple")}
-        />
+      <View className="mt-[14px] gap-[18px]">
+        {socialOrder(lastSocialProvider).map((provider) => {
+          const Icon = SOCIAL_ICONS[provider];
+          return (
+            <OutlineButton
+              key={provider}
+              label={t(`signIn.${provider}`)}
+              icon={<Icon size={OUTLINE_BUTTON_ICON_SIZE} />}
+              loading={pending === provider}
+              recent={lastSocialProvider === provider}
+              disabled={pending !== null || busy}
+              onPress={() => void signInWith(provider)}
+            />
+          );
+        })}
       </View>
 
       {failed ? (
@@ -227,7 +245,7 @@ export function SignInScreen() {
         </Text>
       ) : null}
 
-      {/* Mount point for Clerk bot protection: new Google/Apple users are signed up from here. */}
+      {/* Mount point for Clerk bot protection: new Google/Apple/Facebook users are signed up from here. */}
       <View nativeID="clerk-captcha" />
     </AuthScreen>
   );
