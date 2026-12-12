@@ -36,7 +36,7 @@ How to use: when an item is done (merged, CI green, QA-checked), change `- [ ]` 
 
 - [x] `packages/shared`: permission keys + default role bundles (2026-12-08, not yet committed)
 - [x] `packages/shared`: status enums + allowed-transition tables (2026-12-08, not yet committed)
-- [ ] `packages/shared`: EN/FIL i18n files + key-parity test
+- [x] `packages/shared`: EN/FIL i18n files + key-parity test (2026-12-12, not yet committed)
 - [x] `packages/db`: Drizzle setup, `drizzle.config.ts`, migrations folder (2026-12-08, not yet committed)
 - [ ] `packages/db`: local Postgres via docker-compose
 - [x] `packages/db`: seed script (puroks, roles, permissions, document types, categories, committees, inventory, Super Admin) (2026-12-08, not yet committed)

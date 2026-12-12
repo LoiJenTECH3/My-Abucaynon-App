@@ -2,8 +2,7 @@ import { getLocales } from "expo-localization";
 import { createInstance } from "i18next";
 import { initReactI18next } from "react-i18next";
 
-import en from "./locales/en";
-import fil from "./locales/fil";
+import { en, fil } from "@abucaynon/shared/i18n";
 
 const deviceLanguage = getLocales()[0]?.languageCode;
 

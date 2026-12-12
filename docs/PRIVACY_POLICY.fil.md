@@ -1,4 +1,4 @@
-<!-- Same text as the in-app Filipino text (apps/mobile/src/i18n/locales/fil.ts, `privacyPolicy`).
+<!-- Same text as the in-app Filipino text (packages/shared/src/i18n/fil.ts, `privacyPolicy`).
      Publish this at the Privacy Policy URL in App Store Connect. When the app text changes, update this copy to match. -->
 
 # Patakaran sa Privacy: My Abucaynon App

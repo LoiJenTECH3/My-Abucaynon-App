@@ -1,4 +1,4 @@
-<!-- Same text as the in-app English text (apps/mobile/src/i18n/locales/en.ts, `privacyPolicy`).
+<!-- Same text as the in-app English text (packages/shared/src/i18n/en.ts, `privacyPolicy`).
      Publish this at the Privacy Policy URL in App Store Connect. When the app text changes, update this copy to match. -->
 
 # Privacy Policy: My Abucaynon App
