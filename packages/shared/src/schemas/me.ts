@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { PRIVACY_POLICY_VERSION, PUROK_COUNT, SEXES, SUFFIXES } from "../constants";
+import { CIVIL_STATUSES, PRIVACY_POLICY_VERSION, PUROK_COUNT, SEXES, SUFFIXES } from "../constants";
 import { PERMISSIONS, ROLE_KEYS } from "../permissions";
 
 /*
@@ -53,6 +53,7 @@ export const profileInputSchema = z.object({
   suffix: z.enum(SUFFIXES).optional(),
   birthdate: birthdateSchema,
   sex: z.enum(SEXES, "validation.required"),
+  civilStatus: z.enum(CIVIL_STATUSES, "validation.required"),
   purokId: z.number("validation.required").int().min(1).max(PUROK_COUNT, "validation.required"),
   addressLine: z.string().trim().min(1, "validation.required").max(160, "validation.tooLong"),
   phone: z
@@ -71,6 +72,8 @@ export const profileSchema = z.object({
   suffix: z.string().nullable(),
   birthdate: z.string(),
   sex: z.enum(SEXES),
+  /** Null for profiles saved before civil status was asked; the app asks for it before a document request. */
+  civilStatus: z.enum(CIVIL_STATUSES).nullable(),
   purokId: z.number().int(),
   purokName: z.string(),
   addressLine: z.string(),

@@ -22,9 +22,9 @@ import { colors, radii, spacing, typography } from "@/theme";
 const WEEK = Array.from({ length: 7 }, (_, i) => addDays("2026-01-04", i));
 const CELL_HEIGHT = 48;
 
-/** Day marker colors (both pass 3:1 against white for non-text graphics). */
-export const DAY_MARK_COLORS = { full: "#D32F2F", partial: "#E65100" } as const;
-export type DayMark = keyof typeof DAY_MARK_COLORS;
+/** Translucent box fill behind a marked day: red "full", gold "partial". The day's a11y label also names it. */
+export const DAY_MARK_FILLS = { full: "rgba(229, 57, 53, 0.22)", partial: "rgba(255, 179, 0, 0.32)" } as const;
+export type DayMark = keyof typeof DAY_MARK_FILLS;
 
 /** Ring around today's date (Asia/Manila). */
 const TODAY_RING = colors["primary-light"];
@@ -33,7 +33,8 @@ const TODAY_RING = colors["primary-light"];
  * Full month calendar: month title with ‹ › arrows, Sun–Sat header and a grid of
  * big day buttons. Days outside min–max can't be picked. `rangeEnd` shades the
  * days from `value` to `rangeEnd` (e.g. a multi-day equipment rental). `marks`
- * puts a dot under a day: red "full" (fully booked), orange "partial" (some hours free).
+ * fills a day's box: red "full" (fully booked), gold "partial" (some hours free); `legend`
+ * explains them in the key under the grid.
  * Today (Asia/Manila) always has a blue ring, even when it can't be picked.
  */
 export function MonthCalendar({
@@ -43,6 +44,7 @@ export function MonthCalendar({
   maxDate,
   rangeEnd,
   marks,
+  legend,
   onMonthChange,
 }: {
   /** Selected "YYYY-MM-DD", or "" for none. */
@@ -53,6 +55,8 @@ export function MonthCalendar({
   rangeEnd?: string;
   /** "YYYY-MM-DD" → marker. */
   marks?: Record<string, DayMark>;
+  /** Labels for the marks, shown in the key with "Today". */
+  legend?: { mark: DayMark; label: string }[];
   /** Called with the shown month's first day ("YYYY-MM-01") on mount and when it changes. */
   onMonthChange?: (monthStart: string) => void;
 }) {
@@ -160,8 +164,8 @@ export function MonthCalendar({
                   borderColor: selected ? "#FFFFFF" : TODAY_RING,
                   backgroundColor: selected
                     ? colors.primary
-                    : mark === "full"
-                      ? "#FFEBEE"
+                    : mark
+                      ? DAY_MARK_FILLS[mark]
                       : inRange
                       ? colors["primary-surface"]
                       : pressed
@@ -181,31 +185,37 @@ export function MonthCalendar({
                 >
                   {fmt({ day: "numeric" }, day)}
                 </Text>
-                {mark ? (
-                  <View
-                    style={{
-                      position: "absolute",
-                      bottom: 5,
-                      width: 7,
-                      height: 7,
-                      borderRadius: 4,
-                      backgroundColor: selected ? "#FFFFFF" : DAY_MARK_COLORS[mark],
-                    }}
-                  />
-                ) : null}
               </Pressable>
             );
           })}
         </View>
       ))}
-      {/* Key for the today ring. */}
+      {/* Key: today ring, then the marks. Hidden from screen readers: each day's label already says it. */}
       <View
-        style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: spacing.xs, paddingTop: 2 }}
+        style={{
+          flexDirection: "row",
+          flexWrap: "wrap",
+          alignItems: "center",
+          columnGap: spacing.md,
+          rowGap: 4,
+          paddingHorizontal: spacing.xs,
+          paddingTop: spacing.xs,
+          borderTopWidth: 1,
+          borderTopColor: colors.border,
+        }}
         importantForAccessibility="no-hide-descendants"
         accessibilityElementsHidden
       >
-        <View style={{ width: 14, height: 14, borderRadius: 4, borderWidth: 2, borderColor: TODAY_RING }} />
-        <Text style={[typography.caption, { fontSize: 13, color: colors["text-secondary"] }]}>{t("calendar.today")}</Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+          <View style={{ width: 16, height: 16, borderRadius: 4, borderWidth: 2, borderColor: TODAY_RING }} />
+          <Text style={[typography.caption, { color: colors["text-primary"] }]}>{t("calendar.today")}</Text>
+        </View>
+        {legend?.map((item) => (
+          <View key={item.mark} style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+            <View style={{ width: 16, height: 16, borderRadius: 4, backgroundColor: DAY_MARK_FILLS[item.mark] }} />
+            <Text style={[typography.caption, { color: colors["text-primary"] }]}>{item.label}</Text>
+          </View>
+        ))}
       </View>
     </View>
   );

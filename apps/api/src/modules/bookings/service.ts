@@ -50,8 +50,9 @@ function isRealDate(date: string): boolean {
 }
 
 /** The instant `hour`:00 on a Manila calendar day (Manila has no DST: always +08:00). */
+/** `hour` may pass 23: 24 is the next midnight, 25 is 1:00 AM the next day. */
 function manilaAt(date: string, hour = 0): Date {
-  return new Date(`${date}T${String(hour).padStart(2, "0")}:00:00+08:00`);
+  return new Date(Date.parse(`${date}T00:00:00+08:00`) + hour * 3_600_000);
 }
 
 function daysBetween(from: string, to: string): number {
@@ -87,7 +88,9 @@ export async function loadRules(db: Database | Tx): Promise<BookingRules> {
   const get = (key: string) => rows.find((r) => r.key === key)?.value;
   const hours = get("court.hours") as { open?: unknown; close?: unknown } | undefined;
   const open = hourSetting(hours?.open, BOOKING_RULES.courtOpenHour);
-  const close = hourSetting(hours?.close, BOOKING_RULES.courtCloseHour);
+  const closeSetting = hourSetting(hours?.close, BOOKING_RULES.courtCloseHour);
+  // A close at or before the open hour ("01:00" after "07:00") means past midnight.
+  const close = closeSetting <= open ? closeSetting + 24 : closeSetting;
   return {
     minDaysAhead: intSetting(get("booking.min_days_ahead"), BOOKING_RULES.minDaysAhead),
     maxDaysAhead: intSetting(get("booking.max_days_ahead"), BOOKING_RULES.maxDaysAhead),
@@ -160,8 +163,9 @@ export async function courtMonth(db: Database, month: string): Promise<CourtMont
   const rules = await loadRules(db);
   const [y, m] = month.split("-").map(Number) as [number, number];
   const dayCount = new Date(Date.UTC(y, m, 0)).getUTCDate();
-  const monthStart = manilaAt(first, 0);
-  const monthEnd = manilaAt(addDays(first, dayCount), 0);
+  // From the first day's opening to the last day's closing (which can be after midnight).
+  const monthStart = manilaAt(first, rules.courtOpenHour);
+  const monthEnd = manilaAt(addDays(first, dayCount - 1), rules.courtCloseHour);
 
   const rows = await db
     .select({ startsAt: bookings.startsAt, endsAt: bookings.endsAt })

@@ -9,7 +9,7 @@ import { RefreshControl, ScrollView, Text, useWindowDimensions, View } from "rea
 import { useSideGutters } from "@/lib/layout";
 import { ConfirmationDialog } from "@/components/ui/ConfirmationDialog";
 import { FloatingFooter } from "@/components/ui/FloatingFooter";
-import { DAY_MARK_COLORS, MonthCalendar, type DayMark } from "@/components/ui/MonthCalendar";
+import { MonthCalendar, type DayMark } from "@/components/ui/MonthCalendar";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { SectionHeader } from "@/components/ui/SectionHeader";
 import { SelectField } from "@/components/ui/SelectField";
@@ -39,15 +39,6 @@ const LOOK: Record<SlotLook, { bg: string; fg: string; border: string }> = {
 /** Gap between the hour boxes. */
 const SLOT_GAP = 6;
 
-function CalendarLegend({ mark, label }: { mark: DayMark; label: string }) {
-  return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-      <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: DAY_MARK_COLORS[mark] }} />
-      <Text style={[typography.caption, { color: colors["text-primary"] }]}>{label}</Text>
-    </View>
-  );
-}
-
 function LegendDot({ look, label }: { look: SlotLook; label: string }) {
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
@@ -69,7 +60,7 @@ function LegendDot({ look, label }: { look: SlotLook; label: string }) {
 
 /**
  * Reserve Covered Court: pick a day on the month calendar, see that day's hours
- * (Available / Booked in red / Yours in blue, 6:00 AM to 12:00 midnight), then choose a start and an end time from the
+ * (Available / Booked in red / Yours in blue, 7:00 AM to 1:00 AM), then choose a start and an end time from the
  * dropdowns. The reservation holds the hours until it is paid and approved.
  */
 export function CourtBookingScreen() {
@@ -192,12 +183,12 @@ export function CourtBookingScreen() {
           minDate={minDate}
           maxDate={maxDate}
           marks={marks}
+          legend={[
+            { mark: "full", label: t("calendar.legend.full") },
+            { mark: "partial", label: t("calendar.legend.partial") },
+          ]}
           onMonthChange={onMonthChange}
         />
-        <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: spacing.md, rowGap: 4, marginTop: -spacing.xs }}>
-          <CalendarLegend mark="full" label={t("calendar.legend.full")} />
-          <CalendarLegend mark="partial" label={t("calendar.legend.partial")} />
-        </View>
 
         <SectionHeader title={t("bookings.courtForm.scheduleTitle", { day: formatDay(date) })} />
         <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: spacing.md, rowGap: 4 }}>

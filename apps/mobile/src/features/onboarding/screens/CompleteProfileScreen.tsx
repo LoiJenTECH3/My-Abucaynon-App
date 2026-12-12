@@ -1,6 +1,6 @@
 import { useUser } from "@clerk/expo";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { SUFFIXES, emailSchema, profileInputSchema, type ProfileData, type ProfileInput } from "@abucaynon/shared";
+import { CIVIL_STATUSES, SUFFIXES, emailSchema, profileInputSchema, type ProfileData, type ProfileInput } from "@abucaynon/shared";
 import { router } from "expo-router";
 import { IdCard, MailCheck } from "lucide-react-native";
 import { useEffect, useRef, useState, type ComponentRef } from "react";
@@ -13,6 +13,7 @@ import { ChoiceGroup } from "@/components/ui/ChoiceGroup";
 import { FormField } from "@/components/ui/FormField";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { Screen } from "@/components/ui/Screen";
+import { SelectField } from "@/components/ui/SelectField";
 import { ErrorState, LoadingState } from "@/components/ui/StateViews";
 import { BackButton } from "@/features/auth/components/BackButton";
 import { usePuroks, useSaveProfile } from "@/features/me/api";
@@ -278,6 +279,20 @@ export function CompleteProfileScreen() {
             value={field.value}
             onChange={field.onChange}
             error={err("sex")}
+          />
+        )}
+      />
+      <Controller
+        control={control}
+        name="civilStatus"
+        render={({ field }) => (
+          <SelectField
+            label={t("profileForm.civilStatus")}
+            placeholder={t("profileForm.civilStatusPlaceholder")}
+            options={CIVIL_STATUSES.map((c) => ({ value: c, label: t(`profileForm.civilStatuses.${c}`) }))}
+            value={field.value}
+            onChange={field.onChange}
+            error={err("civilStatus")}
           />
         )}
       />

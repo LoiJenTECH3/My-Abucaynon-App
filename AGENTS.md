@@ -134,7 +134,7 @@ Docs: https://docs.expo.dev/router/advanced/native-tabs/
   - Assignment goes by committee, and Tanod see only reports assigned to them.
 - **Lost & Found:** claims are staff-mediated and residents never see each other's PII. Posts auto-archive after 30 days and can be renewed once.
 - **Bookings:**
-  - Court in 1-hour slots from 6:00–24:00 (midnight).
+  - Court in 1-hour slots from 7:00 AM to 1:00 AM (the last slot ends the next day).
   - Equipment by whole days, picked up at the hall.
   - Reservation → paid at the hall (staff mark `paid_at`, no amounts) → approved, shown as **Booked**. Staff approve only paid bookings.
   - Pending bookings hold the slot; unpaid ones expire after 48h, paid ones never do.
@@ -182,6 +182,7 @@ pnpm --filter mobile exec expo install --fix             # fix incompatible vers
 (cd apps/mobile && npx expo-doctor)                     # diagnose dependency/config issues
 pnpm db:generate                                         # drizzle-kit generate, then:
 pnpm db:migrate                                          # apply migrations (unpooled URL)
+pnpm db:up                                               # local Docker Postgres 17 (pnpm db:down to stop)
 pnpm db:seed                                             # reference data (puroks, roles, ...)
 pnpm --filter @abucaynon/db seed:demo                    # DEMO data; refuses the production branch
 

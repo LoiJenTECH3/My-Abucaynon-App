@@ -14,7 +14,7 @@ How to use: when an item is done (merged, CI green, QA-checked), change `- [ ]` 
 - [x] Barangay: real list of puroks -> (Purok 1 - 9)
 - [x] Barangay: hall office hours -> Monday to Friday (8-12Noon and 1-5pm)
 - [ ] Barangay: Kagawad / committee list
-- [ ] Barangay: required fields for Clearance, Residency, Indigency
+- [ ] Barangay: required fields for Clearance, Residency, Indigency (proposal in `DEFAULT_DOCUMENT_FIELDS`, 2026-12-12: Clearance cedula no.; Residency years lived here; Indigency household size, income source, income range. Civil status is on the profile. Waiting for the hall to confirm)
 - [ ] Barangay: equipment inventory counts (chairs, tables, tents)
 - [ ] Barangay + adviser: privacy policy text, Data Protection Officer name, retention approval
 - [ ] Apple Developer account ($99/yr) and Expo account
@@ -38,7 +38,7 @@ How to use: when an item is done (merged, CI green, QA-checked), change `- [ ]` 
 - [x] `packages/shared`: status enums + allowed-transition tables (2026-12-08, not yet committed)
 - [x] `packages/shared`: EN/FIL i18n files + key-parity test (2026-12-12, not yet committed)
 - [x] `packages/db`: Drizzle setup, `drizzle.config.ts`, migrations folder (2026-12-08, not yet committed)
-- [ ] `packages/db`: local Postgres via docker-compose
+- [ ] `packages/db`: local Postgres via docker-compose (files added 2026-12-12; tick after the first successful `pnpm db:up`)
 - [x] `packages/db`: seed script (puroks, roles, permissions, document types, categories, committees, inventory, Super Admin) (2026-12-08, not yet committed)
 
 ### API skeleton
@@ -162,7 +162,7 @@ How to use: when an item is done (merged, CI green, QA-checked), change `- [ ]` 
 - [x] Migration: `btree_gist` + court exclusion constraint (incl. blocked periods)
 - [x] Map conflict error (23P01) to `BOOKING_CONFLICT`
 - [x] `GET /v1/court/availability` (served at `/v1/bookings/court/availability`)
-- [ ] Calendar: month view → day view with hourly slots (6:00–24:00)
+- [ ] Calendar: month view → day view with hourly slots (7:00 AM – 1:00 AM)
 - [x] Select consecutive slots + booking form
 - [x] Settings-driven limits (1–60 days ahead, max 2 active, hours)
 - [ ] Staff block dates / slots

@@ -1,6 +1,7 @@
 import {
   documentRequests,
   documentTypes,
+  profiles,
   requestRefCounters,
   requestStatusHistory,
   users,
@@ -59,6 +60,7 @@ async function nextReferenceNo(tx: Parameters<Parameters<Database["transaction"]
  * Submits a document request (open 24/7: no office-hours check here; only the
  * pickup is at the hall). One transaction with the user's row locked:
  *  - the same Idempotency-Key returns the request it already created;
+ *  - the resident has a profile with a civil status (printed on every document);
  *  - `fields` must match the document type's catalog;
  *  - at most one open request per document type (partial unique index → 409);
  *  - the first history row (→ Submitted) is written with the request.
@@ -78,6 +80,13 @@ export async function createRequest(
         .from(documentRequests)
         .where(and(eq(documentRequests.userId, user.id), eq(documentRequests.idempotencyKey, idempotencyKey)));
       if (existing) return { id: existing.id, created: false };
+
+      const [profile] = await tx
+        .select({ civilStatus: profiles.civilStatus })
+        .from(profiles)
+        .where(eq(profiles.userId, user.id));
+      if (!profile) throw errors.profileRequired();
+      if (!profile.civilStatus) throw errors.civilStatusRequired();
 
       const [type] = await tx
         .select({ id: documentTypes.id, requiredFields: documentTypes.requiredFields })

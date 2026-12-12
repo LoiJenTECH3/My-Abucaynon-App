@@ -150,7 +150,11 @@ function RequestDetailView({
       <Card style={{ gap: spacing.md }}>
         <Field label={t("requests.form.purpose")} value={purpose} />
         {Object.entries(request.fields).map(([key, value]) => (
-          <Field key={key} label={t(`requests.fields.${key}`, { defaultValue: key })} value={String(value)} />
+          <Field
+            key={key}
+            label={t(`requests.fields.${key}`, { defaultValue: key })}
+            value={t(`requests.options.${key}.${value}`, { defaultValue: String(value) })}
+          />
         ))}
         <Field label={t("requests.detail.submitted")} value={formatDateTime(request.createdAt)} />
       </Card>

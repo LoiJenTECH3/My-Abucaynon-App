@@ -17,9 +17,9 @@ import { EQUIPMENT_CODES } from "./content";
  * The API reads the settings table and falls back to these.
  */
 export const BOOKING_RULES = {
-  courtOpenHour: 6,
-  /** 24 = midnight: the last slot is 11:00 PM – 12:00 AM. */
-  courtCloseHour: 24,
+  courtOpenHour: 7,
+  /** Hours past 24 run into the next day: 25 = 1:00 AM, so the last slot is 12:00 – 1:00 AM. */
+  courtCloseHour: 25,
   minDaysAhead: 1,
   maxDaysAhead: 60,
   maxActiveCourt: 2,
@@ -53,7 +53,7 @@ export type CourtSlotState = (typeof COURT_SLOT_STATES)[number];
 export const courtAvailabilityQuerySchema = z.object({ date: dateString });
 
 export const courtSlotSchema = z.object({
-  /** Start hour in Manila time (6 = 6:00 AM … 23 = 11:00 PM). */
+  /** Start hour in Manila time (7 = 7:00 AM … 24 = 12:00 midnight; past 23 is the next calendar day). */
   hour: z.number().int(),
   startsAt: isoDateTime,
   endsAt: isoDateTime,

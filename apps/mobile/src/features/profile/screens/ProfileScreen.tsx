@@ -72,6 +72,10 @@ export function ProfileScreen() {
             />
             <Field label={t("profileForm.birthdate")} value={formatDate(`${profile.birthdate}T00:00:00+08:00`)} />
             <Field label={t("profileForm.sex")} value={t(`profileForm.${profile.sex}`)} />
+            <Field
+              label={t("profileForm.civilStatus")}
+              value={profile.civilStatus ? t(`profileForm.civilStatuses.${profile.civilStatus}`) : "—"}
+            />
             <Field label={t("profileForm.purok")} value={profile.purokName} />
             <Field label={t("profileForm.address")} value={profile.addressLine} />
             <Field label={t("profileForm.phone")} value={profile.phone} />

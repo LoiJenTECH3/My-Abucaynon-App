@@ -74,6 +74,7 @@ export const REPORT_CATEGORY_CODES = [
   "street_lights",
   "road_damage",
   "peace_order",
+  "stray_animals",
   "others",
 ] as const;
 export type ReportCategoryCode = (typeof REPORT_CATEGORY_CODES)[number];

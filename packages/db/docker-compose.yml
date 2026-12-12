@@ -1,0 +1,23 @@
+# Local Postgres for development and API tests. Shared databases stay on Neon.
+# Start: pnpm db:up   Stop: pnpm db:down   Wipe data: pnpm --filter @abucaynon/db db:reset
+name: abucaynon
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres # local only, never reused elsewhere
+      POSTGRES_DB: abucaynon
+      TZ: Asia/Manila
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d abucaynon"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+volumes:
+  pgdata:

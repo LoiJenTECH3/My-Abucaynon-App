@@ -7,7 +7,7 @@ import { colors, radii, spacing, typography } from "@/theme";
 
 import { CATEGORY_COLORS, CATEGORY_ICONS } from "../categoryIcons";
 
-/** Big icon + text tiles, three per row, each icon on a soft colored circle (radio semantics). */
+/** Icon + text tiles, four per row (2 rows of 4), each icon on a beveled, shadowed tile (radio semantics). */
 export function CategoryPicker({
   value,
   onChange,
@@ -27,6 +27,7 @@ export function CategoryPicker({
           const selected = code === value;
           const Icon = CATEGORY_ICONS[code];
           const look = CATEGORY_COLORS[code];
+          const tone = selected ? colors.primary : look.color;
           const text = t(`reports.categories.${code}`);
           return (
             <Pressable
@@ -37,10 +38,11 @@ export function CategoryPicker({
               onPress={() => onChange(code)}
               cssInterop={false}
               style={({ pressed }) => ({
-                flexBasis: "30%",
+                flexBasis: "22%",
                 flexGrow: 1,
-                minHeight: 104,
-                padding: spacing.sm,
+                minHeight: 96,
+                paddingVertical: spacing.sm,
+                paddingHorizontal: spacing.xs,
                 gap: spacing.xs,
                 alignItems: "center",
                 justifyContent: "center",
@@ -52,15 +54,19 @@ export function CategoryPicker({
             >
               <View
                 style={{
-                  width: 48,
-                  height: 48,
-                  borderRadius: 24,
+                  width: 40,
+                  height: 40,
+                  borderRadius: 12,
                   alignItems: "center",
                   justifyContent: "center",
                   backgroundColor: selected ? colors.background : look.tint,
+                  borderWidth: 1,
+                  borderColor: `${tone}33`,
+                  // Bevel: light top edge + darker bottom edge (inset), then a soft tinted drop shadow.
+                  boxShadow: `inset 0 1.5px 0 rgba(255,255,255,0.95), inset 0 -2.5px 0 ${tone}29, 0 3px 6px ${tone}38`,
                 }}
               >
-                <Icon size={26} color={selected ? colors.primary : look.color} strokeWidth={2.25} />
+                <Icon size={22} color={tone} strokeWidth={2.4} />
               </View>
               <Text
                 style={[

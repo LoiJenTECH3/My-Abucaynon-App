@@ -94,7 +94,7 @@ Rules:
 
 ### B. Reports
 
-- **Categories:** noise, garbage, drainage/flooding, street lights, road damage, peace & order, others. Each category maps to a default **committee**.
+- **Categories:** noise, garbage, drainage/flooding, street lights, road damage, peace & order, stray animals, others. Each category maps to a default **committee**.
 - **Report fields:** description, up to 3 photos compressed on the device (about 1280px, JPEG at about 70%), purok (required), map pin and landmark (both optional), and an "Hide my name from the assigned official" toggle.
 - **Status flow:**
   - Received → Assigned → In Progress → Resolved → Closed
@@ -116,7 +116,7 @@ Rules:
 
 **Court:**
 
-- Booked in **1-hour slots, 6:00–24:00 (midnight)**, as one or more consecutive slots.
+- Booked in **1-hour slots, 7:00 AM – 1:00 AM (the last slot ends the next day)**, as one or more consecutive slots.
 - Stored as a `tstzrange` with a **Postgres exclusion constraint** (`btree_gist`). The constraint applies while status is in (pending, approved, in_use), so two active bookings can never overlap.
 
 **Equipment (chairs, tables, tents):**
@@ -163,7 +163,7 @@ Staff can **block dates or slots** (events, maintenance). Blocked dates are stor
 - **Notifications:** every status change writes an `notifications` inbox row and sends an Expo push. Tapping a notification deep-links to the related screen.
 - **Status freshness:** TanStack Query refetches on screen focus, app foreground, and pull-to-refresh. No websockets and no polling.
 - **Profile:**
-  - Fields: name, birthdate, sex, purok (from a list), street/house no., phone (contact only), email (from Clerk), verification status, language preference.
+  - Fields: name, birthdate, sex, civil status, purok (from a list), street/house no., phone (contact only), email (from Clerk), verification status, language preference.
 - **Consent:**
   - The RA 10173 consent screen is required before the profile is created.
   - The `consents` table records the policy version and timestamp.
@@ -181,7 +181,7 @@ Staff can **block dates or slots** (events, maintenance). Blocked dates are stor
 - **users**:
   - Columns: `id` uuid, `clerk_user_id` unique, `role_id`, `verified_at`, `verified_by`, `flagged_at`, `deleted_at`, `locale`.
   - Created by a lazy upsert on the first `/me` call. A Clerk webhook handles deletion.
-- **profiles** (1:1 with users): `first_name`, `middle_name`, `last_name`, `suffix`, `birthdate`, `sex`, `purok_id`, `address_line`, `phone`.
+- **profiles** (1:1 with users): `first_name`, `middle_name`, `last_name`, `suffix`, `birthdate`, `sex`, `civil_status`, `purok_id`, `address_line`, `phone`.
 - **puroks**: id, name.
 - **roles** (`is_system`), **permissions** (seeded from code), **role_permissions**.
 - **committees**, **committee_members** (user, committee), **report_categories** (default committee).

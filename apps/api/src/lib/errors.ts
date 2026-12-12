@@ -18,6 +18,7 @@ export const errors = {
   notVerified: () => new AppError(403, ERROR_CODES.NOT_VERIFIED, "errors.notVerified"),
   consentRequired: () => new AppError(403, ERROR_CODES.CONSENT_REQUIRED, "errors.consentRequired"),
   profileRequired: () => new AppError(403, ERROR_CODES.PROFILE_REQUIRED, "errors.profileRequired"),
+  civilStatusRequired: () => new AppError(403, ERROR_CODES.PROFILE_REQUIRED, "errors.civilStatusRequired"),
   notFound: () => new AppError(404, ERROR_CODES.NOT_FOUND, "errors.notFound"),
   bookingConflict: (messageKey: string, details?: unknown) =>
     new AppError(409, ERROR_CODES.BOOKING_CONFLICT, messageKey, details),

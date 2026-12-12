@@ -36,6 +36,8 @@ export const HALL_HOURS = {
 
 export const SUFFIXES = ["Jr.", "Sr.", "II", "III", "IV", "V"] as const;
 export const SEXES = ["male", "female"] as const;
+export const CIVIL_STATUSES = ["single", "married", "widowed", "separated"] as const;
+export type CivilStatus = (typeof CIVIL_STATUSES)[number];
 
 export const DEFAULT_PAGE_SIZE = 20;
 export const MAX_PAGE_SIZE = 50;

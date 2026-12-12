@@ -10,6 +10,7 @@ const valid = {
   lastName: "Dela Cruz",
   birthdate: "1960-05-14",
   sex: "male",
+  civilStatus: "single",
   purokId: 3,
   addressLine: "123 Rizal St.",
   phone: "0917 123 4567",

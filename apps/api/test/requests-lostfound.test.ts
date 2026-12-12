@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { createDb, documentRequests, lostFoundItems, users } from "@abucaynon/db";
+import { createDb, documentRequests, lostFoundItems, profiles, users } from "@abucaynon/db";
 import {
   PRIVACY_POLICY_VERSION,
   apiErrorSchema,
@@ -18,6 +18,12 @@ import { afterAll, describe, expect, it } from "vitest";
 import { createApp } from "../src/app";
 import type { PhotoStorage, StoredFile } from "../src/lib/storage";
 import { testDatabaseUrl } from "./helpers";
+
+const INDIGENCY_FIELDS = {
+  household_members: 4,
+  income_source: "vending",
+  monthly_income_range: "below_5000",
+};
 
 const url = testDatabaseUrl();
 
@@ -74,12 +80,27 @@ describe.skipIf(!url)("document requests + lost & found posting (24/7)", () => {
     },
   });
 
-  async function resident(verified = true) {
+  /** A consented resident; `profile` "none" skips the profile, "noCivilStatus" saves one made before civil status was asked. */
+  async function resident(verified = true, profile: "full" | "noCivilStatus" | "none" = "full") {
     const clerkId = `test_${randomUUID()}`;
     created.push(clerkId);
     await as(clerkId).get("/v1/me");
     await as(clerkId).post("/v1/me/consent", { policyVersion: PRIVACY_POLICY_VERSION, accepted: true });
     if (verified) await db.update(users).set({ verifiedAt: new Date() }).where(eq(users.clerkUserId, clerkId));
+    if (profile !== "none") {
+      const [row] = await db.select({ id: users.id }).from(users).where(eq(users.clerkUserId, clerkId));
+      await db.insert(profiles).values({
+        userId: row!.id,
+        firstName: "Juan",
+        lastName: "Dela Cruz",
+        birthdate: "1958-03-02",
+        sex: "male",
+        civilStatus: profile === "full" ? "married" : null,
+        purokId: 4,
+        addressLine: "12 Mabini St.",
+        phone: "09171234567",
+      });
+    }
     return clerkId;
   }
 
@@ -94,7 +115,7 @@ describe.skipIf(!url)("document requests + lost & found posting (24/7)", () => {
         "certificate_of_residency",
         "certificate_of_indigency",
       ]);
-      expect(items.find((i) => i.code === "certificate_of_residency")?.fields[0]?.key).toBe("years_of_residency");
+      expect(items.find((i) => i.code === "certificate_of_residency")?.fields.map((f) => f.key)).toEqual(["years_of_residency"]);
     });
 
     it("unverified residents get NOT_VERIFIED", async () => {
@@ -130,7 +151,7 @@ describe.skipIf(!url)("document requests + lost & found posting (24/7)", () => {
       expect(errorOf(dup.body).message_key).toBe("errors.requestOpenExists");
       // A different document is fine.
       await as(me)
-        .post("/v1/requests", { documentCode: "certificate_of_indigency", purposeCode: "medical_assistance", fields: { household_members: 4 } }, randomUUID())
+        .post("/v1/requests", { documentCode: "certificate_of_indigency", purposeCode: "medical_assistance", fields: INDIGENCY_FIELDS }, randomUUID())
         .expect(201);
     });
 
@@ -149,6 +170,22 @@ describe.skipIf(!url)("document requests + lost & found posting (24/7)", () => {
         .post("/v1/requests", { documentCode: "certificate_of_residency", purposeCode: "loan", fields: { years_of_residency: 500 } }, randomUUID())
         .expect(400);
       expect(JSON.stringify(errorOf(range.body).details)).toContain("validation.numberRange");
+      const badChoice = await as(me)
+        .post(
+          "/v1/requests",
+          { documentCode: "certificate_of_indigency", purposeCode: "loan", fields: { ...INDIGENCY_FIELDS, income_source: "lottery" } },
+          randomUUID(),
+        )
+        .expect(400);
+      expect(JSON.stringify(errorOf(badChoice.body).details)).toContain("fields.income_source");
+    });
+
+    it("needs a profile with a civil status", async () => {
+      const body = { documentCode: "barangay_clearance", purposeCode: "employment" };
+      const none = await as(await resident(true, "none")).post("/v1/requests", body, randomUUID()).expect(403);
+      expect(errorOf(none.body).message_key).toBe("errors.profileRequired");
+      const old = await as(await resident(true, "noCivilStatus")).post("/v1/requests", body, randomUUID()).expect(403);
+      expect(errorOf(old.body).message_key).toBe("errors.civilStatusRequired");
     });
 
     it("another resident's request is not found", async () => {

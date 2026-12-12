@@ -35,6 +35,7 @@ describe.skipIf(!enabled)("API against Postgres", () => {
     lastName: "Dela Cruz",
     birthdate: "1958-03-02",
     sex: "male",
+    civilStatus: "married",
     purokId: 4,
     addressLine: "12 Mabini St.",
     phone: "09171234567",

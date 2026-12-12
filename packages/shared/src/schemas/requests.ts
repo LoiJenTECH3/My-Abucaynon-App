@@ -26,25 +26,47 @@ export type RequestPurposeCode = (typeof REQUEST_PURPOSE_CODES)[number];
 
 /**
  * One extra field a document type asks for (stored in document_types.required_fields).
- * The app labels it with the i18n key `requests.fields.<key>`.
+ * The app labels it with the i18n key `requests.fields.<key>`; a select's choices
+ * with `requests.options.<key>.<option>`.
  */
-export const documentFieldSchema = z.object({
-  key: z.string().regex(/^[a-z][a-z0-9_]{1,40}$/),
-  type: z.enum(["text", "number"]),
-  required: z.boolean(),
-  maxLength: z.number().int().positive().optional(),
-  min: z.number().optional(),
-  max: z.number().optional(),
-});
+export const documentFieldSchema = z
+  .object({
+    key: z.string().regex(/^[a-z][a-z0-9_]{1,40}$/),
+    type: z.enum(["text", "number", "select"]),
+    required: z.boolean(),
+    maxLength: z.number().int().positive().optional(),
+    min: z.number().optional(),
+    max: z.number().optional(),
+    options: z.array(z.string().regex(/^[a-z0-9_]{1,40}$/)).min(2).optional(),
+  })
+  .refine((f) => f.type !== "select" || f.options !== undefined, { path: ["options"] });
 export type DocumentField = z.infer<typeof documentFieldSchema>;
 
-/** Default extra fields per document type (seeded into the catalog; staff may edit later). */
+export const INCOME_RANGES = ["none", "below_5000", "from_5000_to_9999", "from_10000_to_14999", "from_15000"] as const;
+export const INCOME_SOURCES = [
+  "none",
+  "farming_fishing",
+  "vending",
+  "labor",
+  "driver",
+  "household_help",
+  "pension",
+  "remittance",
+  "other",
+] as const;
+
+/**
+ * Default extra fields per document type (seeded into the catalog; staff may edit later).
+ * Name, birthdate, sex, civil status, purok and address come from the resident's profile, so they are never asked here.
+ * shortcut: our proposal from common barangay forms, until the hall confirms its real list (PLAN.md).
+ */
 export const DEFAULT_DOCUMENT_FIELDS: Record<(typeof DOCUMENT_TYPE_CODES)[number], DocumentField[]> = {
   barangay_clearance: [{ key: "ctc_number", type: "text", required: false, maxLength: 30 }],
   certificate_of_residency: [{ key: "years_of_residency", type: "number", required: true, min: 0, max: 120 }],
   certificate_of_indigency: [
     { key: "household_members", type: "number", required: true, min: 1, max: 30 },
-    { key: "monthly_income", type: "number", required: false, min: 0, max: 1_000_000 },
+    { key: "income_source", type: "select", required: true, options: [...INCOME_SOURCES] },
+    { key: "monthly_income_range", type: "select", required: true, options: [...INCOME_RANGES] },
   ],
 };
 
@@ -95,7 +117,9 @@ export function validateDocumentFields(
       if (def.required) problems[def.key] = "validation.required";
       continue;
     }
-    if (def.type === "number") {
+    if (def.type === "select") {
+      if (!def.options?.includes(String(raw))) problems[def.key] = "validation.invalid";
+    } else if (def.type === "number") {
       const n = typeof raw === "number" ? raw : Number(raw);
       if (!Number.isFinite(n)) problems[def.key] = "validation.number";
       else if ((def.min !== undefined && n < def.min) || (def.max !== undefined && n > def.max)) {

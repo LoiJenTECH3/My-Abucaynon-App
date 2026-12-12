@@ -49,6 +49,7 @@ export const lostFoundStatus = pgEnum("lost_found_status", LOST_FOUND_STATUSES);
 export const lostFoundType = pgEnum("lost_found_type", ["lost", "found"]);
 export const announcementCategory = pgEnum("announcement_category", ANNOUNCEMENT_CATEGORIES);
 export const sex = pgEnum("sex", ["male", "female"]);
+export const civilStatus = pgEnum("civil_status", ["single", "married", "widowed", "separated"]);
 export const locale = pgEnum("locale", ["en", "fil"]);
 
 // ── Roles & permissions ─────────────────────────────────────────────
@@ -120,6 +121,8 @@ export const profiles = pgTable("profiles", {
   suffix: text("suffix"),
   birthdate: date("birthdate").notNull(),
   sex: sex("sex").notNull(),
+  // Nullable: profiles saved before it was asked get it on their next document request.
+  civilStatus: civilStatus("civil_status"),
   purokId: integer("purok_id")
     .notNull()
     .references(() => puroks.id),

@@ -183,7 +183,11 @@ export function EquipmentBookingScreen() {
                       ]}
                     >
                       {item.available > 0
-                        ? t("bookings.equipmentForm.available", { count: item.available })
+                        ? t("bookings.equipmentForm.availableOf", {
+                            available: item.available,
+                            total: item.totalOwned,
+                            rented: item.totalOwned - item.available,
+                          })
                         : t("bookings.equipmentForm.noneLeft")}
                     </Text>
                   </View>

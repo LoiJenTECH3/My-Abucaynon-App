@@ -80,16 +80,18 @@ describe.skipIf(!url)("bookings: court + equipment", () => {
       expect(errorOf(res.body).code).toBe("NOT_VERIFIED");
     });
 
-    it("shows 16 hourly slots and marks the caller's own as 'yours', others' as 'taken'", async () => {
+    it("shows 18 hourly slots and marks the caller's own as 'yours', others' as 'taken'", async () => {
       const date = manilaDate(41);
       const a = await resident();
       const b = await resident();
-      await as(a).post("/v1/bookings/court", { date, startHour: 6, hours: 2 }, randomUUID()).expect(201);
+      await as(a).post("/v1/bookings/court", { date, startHour: 7, hours: 2 }, randomUUID()).expect(201);
 
       const mine = courtAvailabilitySchema.parse((await as(a).get(`/v1/bookings/court/availability?date=${date}`).expect(200)).body);
       expect(mine.slots).toHaveLength(18);
-      expect(mine.slots[0]?.hour).toBe(6);
-      expect(mine.slots.at(-1)?.hour).toBe(23);
+      expect(mine.slots[0]?.hour).toBe(7);
+      expect(mine.slots.at(-1)?.hour).toBe(24);
+      // The last slot ends at 1:00 AM Manila the next day (= 17:00 UTC on `date`).
+      expect(new Date(mine.slots.at(-1)?.endsAt ?? "").toISOString()).toBe(`${date}T17:00:00.000Z`);
       expect(mine.slots.slice(0, 2).map((s) => s.state)).toEqual(["yours", "yours"]);
       const theirs = courtAvailabilitySchema.parse((await as(b).get(`/v1/bookings/court/availability?date=${date}`).expect(200)).body);
       expect(theirs.slots.slice(0, 3).map((s) => s.state)).toEqual(["taken", "taken", "available"]);
@@ -102,7 +104,7 @@ describe.skipIf(!url)("bookings: court + equipment", () => {
       const b = await resident();
       await as(a).post("/v1/bookings/court", { date: partialDay, startHour: 9, hours: 1 }, randomUUID()).expect(201);
       const day = courtAvailabilitySchema.parse((await as(b).get(`/v1/bookings/court/availability?date=${fullDay}`).expect(200)).body);
-      const open = day.slots[0]?.hour ?? 6;
+      const open = day.slots[0]?.hour ?? 7;
       await as(b).post("/v1/bookings/court", { date: fullDay, startHour: open, hours: day.slots.length }, randomUUID()).expect(201);
 
       const states = new Map<string, string>();
@@ -176,7 +178,7 @@ describe.skipIf(!url)("bookings: court + equipment", () => {
       expect(today.status).toBe(400);
       const tooFar = await as(me).post("/v1/bookings/court", { date: manilaDate(61), startHour: 8, hours: 1 }, randomUUID());
       expect(tooFar.status).toBe(400);
-      const late = await as(me).post("/v1/bookings/court", { date: manilaDate(45), startHour: 23, hours: 2 }, randomUUID());
+      const late = await as(me).post("/v1/bookings/court", { date: manilaDate(45), startHour: 24, hours: 2 }, randomUUID());
       expect(late.status).toBe(400);
 
       await as(me).post("/v1/bookings/court", { date: manilaDate(45), startHour: 8, hours: 1 }, randomUUID()).expect(201);

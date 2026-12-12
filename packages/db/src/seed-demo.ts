@@ -2,8 +2,8 @@
  * DEMO DATA ONLY. For local and dev-branch demos; never run against production.
  *   pnpm --filter @abucaynon/db seed:demo
  *
- * - Always: sample announcements, activities, 3 lost & found posts, a court block
- *   and 5 Booked court reservations in December 2026.
+ * - Always: sample announcements, activities, 3 lost & found posts, a court block,
+ *   5 Booked court reservations and 5 equipment rentals in December 2026.
  * - With SEED_DEMO_CLERK_ID (a Clerk user who has opened the app once, so their
  *   `users` row exists): 3 document requests, 3 reports (each in a different
  *   status, with its status history), bookings and notifications for them.
@@ -166,13 +166,14 @@ async function main() {
     // the calendar shows both "fully booked" and "some hours free" days. Rows that
     // would overlap a real booking are skipped (exclusion constraint).
     const decemberCourt: { date: string; from: number; to: number; purpose: string }[] = [
-      { date: "2026-12-14", from: 6, to: 24, purpose: "Barangay Christmas sports fest" },
+      { date: "2026-12-14", from: 7, to: 25, purpose: "Barangay Christmas sports fest" },
       { date: "2026-12-18", from: 17, to: 21, purpose: "Purok 3 basketball league" },
       { date: "2026-12-20", from: 8, to: 12, purpose: "Zumba for seniors" },
-      { date: "2026-12-27", from: 6, to: 24, purpose: "Year-end basketball tournament finals" },
+      { date: "2026-12-27", from: 7, to: 25, purpose: "Year-end basketball tournament finals" },
       { date: "2026-12-30", from: 13, to: 17, purpose: "Purok 7 family day" },
     ];
-    const manila = (date: string, hour: number) => new Date(`${date}T${String(hour).padStart(2, "0")}:00:00+08:00`);
+    // Hours past 23 run into the next day (25 = 1:00 AM).
+    const manila = (date: string, hour: number) => new Date(Date.parse(`${date}T00:00:00+08:00`) + hour * 3_600_000);
     for (const b of decemberCourt) {
       await db
         .insert(bookings)
@@ -186,6 +187,37 @@ async function main() {
           paidAt: new Date(),
         })
         .onConflictDoNothing();
+    }
+
+    // Equipment rented by other residents in December 2026 (no user attached), so
+    // the rental screen shows fewer left; Dec 24–25 rents every tent ("none left").
+    const decemberEquipment: { from: string; to: string; purpose: string; qty: Record<string, number> }[] = [
+      { from: "2026-12-13", to: "2026-12-15", purpose: "Purok 2 wake", qty: { chairs: 40, tables: 6, tents: 2 } },
+      { from: "2026-12-14", to: "2026-12-14", purpose: "Christmas sports fest", qty: { chairs: 25, tables: 4 } },
+      { from: "2026-12-19", to: "2026-12-20", purpose: "Purok 5 wedding reception", qty: { chairs: 60, tables: 10, tents: 3 } },
+      { from: "2026-12-24", to: "2026-12-25", purpose: "Christmas Eve family gathering", qty: { chairs: 50, tables: 8, tents: 4 } },
+      { from: "2026-12-31", to: "2026-12-31", purpose: "New Year's Eve party", qty: { chairs: 30, tables: 5, tents: 1 } },
+    ];
+    const inventory = await db.select({ id: inventoryItems.id, code: inventoryItems.code }).from(inventoryItems);
+    for (const e of decemberEquipment) {
+      const [rental] = await db
+        .insert(bookings)
+        .values({
+          kind: "equipment",
+          userId: null,
+          status: "approved",
+          purpose: `${DEMO} ${e.purpose}`,
+          startsAt: manila(e.from, 0),
+          endsAt: manila(e.to, 24),
+          paidAt: new Date(),
+        })
+        .returning({ id: bookings.id });
+      if (!rental) continue;
+      const lines = inventory.flatMap((i) => {
+        const qty = e.qty[i.code];
+        return qty ? [{ bookingId: rental.id, itemId: i.id, qty }] : [];
+      });
+      if (lines.length > 0) await db.insert(bookingLines).values(lines);
     }
 
     const clerkId = process.env.SEED_DEMO_CLERK_ID;
@@ -224,7 +256,7 @@ async function main() {
         ref: `ABC-${year}-900003`,
         code: "certificate_of_indigency",
         purposeCode: "medical_assistance" as const,
-        fields: { household_members: 5, monthly_income: 8000 },
+        fields: { household_members: 5, income_source: "vending", monthly_income_range: "from_5000_to_9999" },
         flow: ["submitted", "under_review", "ready_for_pickup"] as const,
         createdAt: at(-4, 14),
       },

@@ -1,10 +1,14 @@
 import {
+  CIVIL_STATUSES,
   DOCUMENT_TYPE_CODES,
   REQUEST_PURPOSE_CODES,
   REQUEST_RULES,
+  SUFFIXES,
   requestCreateSchema,
   validateDocumentFields,
+  type CivilStatus,
   type DocumentField,
+  type Profile,
   type RequestCreateData,
   type RequestCreateInput,
 } from "@abucaynon/shared";
@@ -17,18 +21,23 @@ import { Controller, useForm, useWatch, type FieldPath } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 
-import { ChoiceGroup } from "@/components/ui/ChoiceGroup";
+import { Card } from "@/components/ui/Card";
 import { FormField } from "@/components/ui/FormField";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
+import { SelectField } from "@/components/ui/SelectField";
 import { Screen } from "@/components/ui/Screen";
+import { SectionHeader } from "@/components/ui/SectionHeader";
 import { ErrorState, LoadingState } from "@/components/ui/StateViews";
 import { OpenAllDayNote } from "@/features/services/components/OpenAllDayNote";
+import { useMe, useSaveProfile } from "@/features/me/api";
 import { ApiError, errorMessageKey } from "@/lib/api";
+import { formatDate } from "@/lib/format";
 import { colors, radii, spacing, typography } from "@/theme";
 
 import { useCreateRequest, useDocumentTypes } from "../api";
 
 type DocumentCode = (typeof DOCUMENT_TYPE_CODES)[number];
+
 
 function isDocumentCode(value: unknown): value is DocumentCode {
   return typeof value === "string" && (DOCUMENT_TYPE_CODES as readonly string[]).includes(value);
@@ -50,6 +59,32 @@ function cleanFields(defs: DocumentField[], raw: Record<string, string | number>
   return out;
 }
 
+/** The saved profile as a profile form input, with one change (used to add a missing civil status). */
+function profileWith(profile: Profile, civilStatus: CivilStatus) {
+  return {
+    firstName: profile.firstName,
+    middleName: profile.middleName ?? undefined,
+    lastName: profile.lastName,
+    suffix: SUFFIXES.find((s) => s === profile.suffix),
+    birthdate: profile.birthdate,
+    sex: profile.sex,
+    civilStatus,
+    purokId: profile.purokId,
+    addressLine: profile.addressLine,
+    phone: profile.phone,
+  };
+}
+
+/** Read-only line in "Your details". */
+function Detail({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={{ gap: 2 }}>
+      <Text style={[typography.caption, { color: colors["text-secondary"] }]}>{label}</Text>
+      <Text style={[typography.body, { color: colors["text-primary"] }]}>{value}</Text>
+    </View>
+  );
+}
+
 /**
  * New document request: which document, the purpose, and the few extra details
  * that document needs (from the catalog). Can be sent 24/7; the reference
@@ -59,6 +94,9 @@ export function NewRequestScreen() {
   const { t } = useTranslation();
   const { code } = useLocalSearchParams<{ code?: string }>();
   const types = useDocumentTypes();
+  const profile = useMe().data?.profile;
+  const saveProfile = useSaveProfile();
+  const [civilError, setCivilError] = useState<string | null>(null);
   const create = useCreateRequest();
   const [idempotencyKey] = useState(() => Crypto.randomUUID());
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -86,6 +124,11 @@ export function NewRequestScreen() {
 
   const onSubmit = handleSubmit(async (data) => {
     setSubmitError(null);
+    // Civil status lives on the profile and is printed on every document.
+    if (profile && !profile.civilStatus) {
+      setCivilError(t("validation.required"));
+      return;
+    }
     const fields = cleanFields(defs, data.fields);
     const problems = validateDocumentFields(defs, fields);
     if (Object.keys(problems).length > 0) {
@@ -115,12 +158,63 @@ export function NewRequestScreen() {
     <Screen edges={[]} contentStyle={{ gap: spacing.lg }}>
       <OpenAllDayNote bodyKey="requests.openAllDayBody" />
 
+      {/* Printed on every document; shown, not asked again. */}
+      {profile ? (
+        <View style={{ gap: spacing.sm }}>
+          <SectionHeader title={t("requests.form.yourDetails")} />
+          <Card style={{ gap: spacing.sm }}>
+            <Detail
+              label={t("profile.name")}
+              value={[profile.firstName, profile.middleName, profile.lastName, profile.suffix].filter(Boolean).join(" ")}
+            />
+            <View style={{ flexDirection: "row", gap: spacing.md }}>
+              <View style={{ flex: 1 }}>
+                <Detail label={t("profileForm.birthdate")} value={formatDate(`${profile.birthdate}T00:00:00+08:00`)} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Detail label={t("profileForm.sex")} value={t(`profileForm.${profile.sex}`)} />
+              </View>
+            </View>
+            {profile.civilStatus ? (
+              <Detail
+                label={t("profileForm.civilStatus")}
+                value={t(`profileForm.civilStatuses.${profile.civilStatus}`)}
+              />
+            ) : (
+              <View style={{ gap: spacing.xs }}>
+                <Text style={[typography.caption, { color: colors["text-primary"] }]}>
+                  {t("requests.form.civilStatusMissing")}
+                </Text>
+                <SelectField
+                  label={t("profileForm.civilStatus")}
+                  placeholder={t("profileForm.civilStatusPlaceholder")}
+                  options={CIVIL_STATUSES.map((c) => ({ value: c, label: t(`profileForm.civilStatuses.${c}`) }))}
+                  value={undefined}
+                  onChange={(next) => {
+                    setCivilError(null);
+                    saveProfile.mutate(profileWith(profile, next), {
+                      onError: (error) => setCivilError(t(errorMessageKey(error))),
+                    });
+                  }}
+                  error={civilError ?? undefined}
+                />
+              </View>
+            )}
+            <Detail label={t("profileForm.address")} value={`${profile.addressLine}, ${profile.purokName}`} />
+            <Text style={[typography.caption, { color: colors["text-secondary"] }]}>
+              {t("requests.form.yourDetailsNote")}
+            </Text>
+          </Card>
+        </View>
+      ) : null}
+
       <Controller
         control={control}
         name="documentCode"
         render={({ field }) => (
-          <ChoiceGroup
+          <SelectField
             label={t("requests.form.document")}
+            placeholder={t("requests.form.documentPlaceholder")}
             options={types.data.items.map((item) => ({ value: item.code, label: t(`documents.${item.code}`) }))}
             value={field.value}
             onChange={(next) => {
@@ -130,17 +224,60 @@ export function NewRequestScreen() {
               clearErrors("fields");
             }}
             error={err("documentCode")}
-            columns={1}
           />
         )}
       />
+
+      {documentCode && defs.length > 0 ? (
+        <SectionHeader title={t("requests.form.detailsFor", { document: t(`documents.${documentCode}`) })} />
+      ) : null}
+
+      {defs.map((def) => (
+        <Controller
+          key={`${documentCode ?? ""}-${def.key}`}
+          control={control}
+          name={`fields.${def.key}`}
+          render={({ field }) => {
+            const label = t(`requests.fields.${def.key}`, { defaultValue: def.key });
+            if (def.type === "select") {
+              return (
+                <SelectField
+                  label={label}
+                  placeholder={t("requests.form.choose")}
+                  options={(def.options ?? []).map((o) => ({
+                    value: o,
+                    label: t(`requests.options.${def.key}.${o}`, { defaultValue: o }),
+                  }))}
+                  value={typeof field.value === "string" ? field.value : undefined}
+                  onChange={field.onChange}
+                  error={err(`fields.${def.key}`)}
+                />
+              );
+            }
+            return (
+            <FormField
+              label={label}
+              optionalLabel={def.required ? undefined : t("common.optional")}
+              placeholder={t(`requests.fieldPlaceholders.${def.key}`, { defaultValue: "" })}
+              value={field.value === undefined ? "" : String(field.value)}
+              onChangeText={field.onChange}
+              onBlur={field.onBlur}
+              error={err(`fields.${def.key}`)}
+              keyboardType={def.type === "number" ? "number-pad" : "default"}
+              maxLength={def.type === "number" ? 9 : (def.maxLength ?? REQUEST_RULES.textFieldMax)}
+            />
+            );
+          }}
+        />
+      ))}
 
       <Controller
         control={control}
         name="purposeCode"
         render={({ field }) => (
-          <ChoiceGroup
+          <SelectField
             label={t("requests.form.purpose")}
+            placeholder={t("requests.form.purposePlaceholder")}
             options={REQUEST_PURPOSE_CODES.map((p) => ({ value: p, label: t(`requests.purposes.${p}`) }))}
             value={field.value}
             onChange={field.onChange}
@@ -166,27 +303,6 @@ export function NewRequestScreen() {
           )}
         />
       ) : null}
-
-      {defs.map((def) => (
-        <Controller
-          key={`${documentCode ?? ""}-${def.key}`}
-          control={control}
-          name={`fields.${def.key}`}
-          render={({ field }) => (
-            <FormField
-              label={t(`requests.fields.${def.key}`, { defaultValue: def.key })}
-              optionalLabel={def.required ? undefined : t("common.optional")}
-              placeholder={t(`requests.fieldPlaceholders.${def.key}`, { defaultValue: "" })}
-              value={field.value === undefined ? "" : String(field.value)}
-              onChangeText={field.onChange}
-              onBlur={field.onBlur}
-              error={err(`fields.${def.key}`)}
-              keyboardType={def.type === "number" ? "number-pad" : "default"}
-              maxLength={def.type === "number" ? 9 : (def.maxLength ?? REQUEST_RULES.textFieldMax)}
-            />
-          )}
-        />
-      ))}
 
       {submitError ? (
         <View

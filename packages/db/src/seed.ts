@@ -55,6 +55,7 @@ const CATEGORY_COMMITTEE = {
   street_lights: "Infrastructure",
   road_damage: "Infrastructure",
   peace_order: "Peace and Order",
+  stray_animals: "Health and Sanitation",
   others: "General Concerns",
 } as const;
 
@@ -144,7 +145,7 @@ export async function seed(databaseUrl: string) {
           { key: "booking.max_days_ahead", value: 60 },
           { key: "booking.max_active_court", value: 2 },
           { key: "booking.max_active_equipment", value: 1 },
-          { key: "court.hours", value: { open: "06:00", close: "24:00" } },
+          { key: "court.hours", value: { open: "07:00", close: "01:00" } },
         ])
         .onConflictDoNothing();
 
