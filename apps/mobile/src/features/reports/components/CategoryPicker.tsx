@@ -54,9 +54,9 @@ export function CategoryPicker({
             >
               <View
                 style={{
-                  width: 40,
-                  height: 40,
-                  borderRadius: 12,
+                  width: 44,
+                  height: 44,
+                  borderRadius: 13,
                   alignItems: "center",
                   justifyContent: "center",
                   backgroundColor: selected ? colors.background : look.tint,
@@ -66,12 +66,13 @@ export function CategoryPicker({
                   boxShadow: `inset 0 1.5px 0 rgba(255,255,255,0.95), inset 0 -2.5px 0 ${tone}29, 0 3px 6px ${tone}38`,
                 }}
               >
-                <Icon size={22} color={tone} strokeWidth={2.4} />
+                <Icon size={25} color={tone} strokeWidth={2.4} />
               </View>
               <Text
                 style={[
                   typography.label,
-                  { color: selected ? colors.primary : colors.navy, textAlign: "center" },
+                  // Smaller than the theme label so 4 tiles fit per row; still grows with system font size.
+                  { fontSize: 13, lineHeight: 17, color: selected ? colors.primary : colors.navy, textAlign: "center" },
                 ]}
               >
                 {text}

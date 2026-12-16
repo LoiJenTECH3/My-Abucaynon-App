@@ -1,16 +1,17 @@
 import type { ReportLocation } from "@abucaynon/shared";
-import { MapPin } from "lucide-react-native";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { Platform, Text, View } from "react-native";
+import { Platform, View } from "react-native";
 import MapView, { Marker } from "react-native-maps";
 
-import { colors, radii, spacing, typography } from "@/theme";
+import { colors, radii } from "@/theme";
+
+import { CoordinatesCard } from "./CoordinatesCard";
 
 /**
  * iOS uses Apple Maps (no key). Android's Google Maps crashes without an API
  * key, so without EXPO_PUBLIC_GOOGLE_MAPS_ANDROID_API_KEY the pin is shown as
- * coordinates instead of a map. Web (hall desktop) has no map either.
+ * coordinates instead of a map. Web uses ReportMap.web.tsx (no map library there).
  */
 export const MAPS_AVAILABLE =
   Platform.OS === "ios" ||
@@ -50,27 +51,7 @@ export function ReportMap({
     lng: location.longitude.toFixed(5),
   });
 
-  if (!MAPS_AVAILABLE) {
-    return (
-      <View
-        accessible
-        accessibilityLabel={`${t("reports.location.noMap")} ${coords}`}
-        style={{
-          flexDirection: "row",
-          gap: spacing.sm,
-          padding: spacing.md,
-          borderRadius: radii.md,
-          backgroundColor: colors["primary-surface"],
-        }}
-      >
-        <MapPin size={22} color={colors.primary} strokeWidth={2.25} />
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text style={[typography.label, { color: colors.navy }]}>{coords}</Text>
-          <Text style={[typography.caption, { color: colors["text-secondary"] }]}>{t("reports.location.noMap")}</Text>
-        </View>
-      </View>
-    );
-  }
+  if (!MAPS_AVAILABLE) return <CoordinatesCard location={location} />;
 
   const move = (coordinate: { latitude: number; longitude: number }) =>
     onMove?.({ latitude: coordinate.latitude, longitude: coordinate.longitude, accuracyM: null });

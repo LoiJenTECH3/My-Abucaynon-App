@@ -66,10 +66,11 @@ const uploadResponseSchema = z.object({ fileId: z.string().min(1) });
 const UPLOAD_TIMEOUT_MS = 60_000;
 
 /**
- * Uploads one photo straight to ImageKit as a PRIVATE file, using the
- * short-lived parameters the API signed for this report. Returns ImageKit's fileId.
+ * Uploads one photo straight to ImageKit, using the short-lived parameters the
+ * API signed. Private by default; only announcement images are public (the API
+ * checks this too). Returns ImageKit's fileId.
  */
-export async function uploadToImageKit(auth: PhotoUploadAuth, photo: LocalPhoto): Promise<string> {
+export async function uploadToImageKit(auth: PhotoUploadAuth, photo: LocalPhoto, { privateFile = true } = {}): Promise<string> {
   const form = new FormData();
   // React Native's FormData takes a { uri, name, type } object for a file part.
   form.append("file", { uri: photo.uri, name: auth.fileName, type: "image/jpeg" } as unknown as Blob);
@@ -79,7 +80,7 @@ export async function uploadToImageKit(auth: PhotoUploadAuth, photo: LocalPhoto)
   form.append("expire", String(auth.expire));
   form.append("token", auth.token);
   form.append("folder", auth.folder);
-  form.append("isPrivateFile", "true");
+  form.append("isPrivateFile", String(privateFile));
   form.append("useUniqueFileName", "true");
 
   const controller = new AbortController();

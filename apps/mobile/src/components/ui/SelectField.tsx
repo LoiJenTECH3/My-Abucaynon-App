@@ -6,6 +6,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { colors, radii, spacing, typography } from "@/theme";
 
+import { FormField } from "./FormField";
+
 /**
  * Dropdown-style field: shows the choice like a text field; tapping opens a
  * full-screen list of big options (easier than a native picker wheel).
@@ -17,6 +19,7 @@ export function SelectField<T extends string | number>({
   onChange,
   placeholder,
   error,
+  searchable,
 }: {
   label: string;
   options: { value: T; label: string }[];
@@ -24,10 +27,19 @@ export function SelectField<T extends string | number>({
   onChange: (value: T) => void;
   placeholder?: string;
   error?: string;
+  /** Adds a search box above the list that filters options by label. */
+  searchable?: boolean;
 }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
   const current = options.find((o) => o.value === value);
+  const q = query.trim().toLowerCase();
+  const shown = q ? options.filter((o) => o.label.toLowerCase().includes(q)) : options;
+  const close = () => {
+    setOpen(false);
+    setQuery("");
+  };
 
   return (
     <View style={{ gap: spacing.xs }}>
@@ -62,7 +74,7 @@ export function SelectField<T extends string | number>({
         </View>
       ) : null}
 
-      <Modal visible={open} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setOpen(false)}>
+      <Modal visible={open} animationType="slide" presentationStyle="pageSheet" onRequestClose={close}>
         <SafeAreaView style={{ flex: 1, backgroundColor: colors.surface }} edges={["top", "bottom", "left", "right"]}>
           <View
             style={{
@@ -79,7 +91,7 @@ export function SelectField<T extends string | number>({
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={t("common.close")}
-              onPress={() => setOpen(false)}
+              onPress={close}
               cssInterop={false}
               style={({ pressed }) => ({
                 minHeight: 48,
@@ -95,8 +107,26 @@ export function SelectField<T extends string | number>({
               <Text style={[typography.label, { color: colors.primary }]}>{t("common.close")}</Text>
             </Pressable>
           </View>
+          {searchable ? (
+            <View style={{ paddingHorizontal: spacing.screenX }}>
+              <FormField
+                label={t("select.search")}
+                value={query}
+                onChangeText={setQuery}
+                placeholder={t("select.searchPlaceholder")}
+                autoCorrect={false}
+                returnKeyType="search"
+              />
+            </View>
+          ) : null}
           <FlatList
-            data={options}
+            data={shown}
+            keyboardShouldPersistTaps="handled"
+            ListEmptyComponent={
+              <Text style={[typography.body, { color: colors["text-secondary"], textAlign: "center" }]}>
+                {t("select.noMatches")}
+              </Text>
+            }
             keyExtractor={(o) => String(o.value)}
             contentContainerStyle={{ padding: spacing.screenX, gap: spacing.sm }}
             renderItem={({ item }) => {
@@ -108,7 +138,7 @@ export function SelectField<T extends string | number>({
                   accessibilityLabel={item.label}
                   onPress={() => {
                     onChange(item.value);
-                    setOpen(false);
+                    close();
                   }}
                   cssInterop={false}
                   style={({ pressed }) => ({

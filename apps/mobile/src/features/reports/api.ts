@@ -3,9 +3,9 @@ import {
   reportDetailSchema,
   reportsPageSchema,
   type ReportCreateData,
-  type ReportDetail,
 } from "@abucaynon/shared";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { z } from "zod";
 
 import { meKeys } from "@/features/me/api";
 import { ApiError, useApi } from "@/lib/api";
@@ -83,10 +83,47 @@ export function isTransient(error: unknown): boolean {
 }
 
 /**
- * Uploads photos to a report one at a time (each one: API signs → ImageKit
- * upload → API verifies and saves). Each step retries on its own, so a failed
- * save never re-uploads the file. Stops early when the API says no more photos fit.
+ * Uploads photos one at a time to `basePath` (each one: `<basePath>/upload-auth`
+ * signs → ImageKit upload → `<basePath>` verifies and saves, returning the
+ * updated item). Each step retries on its own, so a failed save never
+ * re-uploads the file. Stops early when the API says no more photos fit.
+ * Used for report photos and request attachments.
  */
+export async function uploadPhotos<S extends z.ZodType>(
+  api: ReturnType<typeof useApi>,
+  basePath: string,
+  schema: S,
+  photos: LocalPhoto[],
+  onProgress?: (done: number, total: number) => void,
+): Promise<{ result: PhotoUploadResult; latest: z.output<S> | null }> {
+  const result: PhotoUploadResult = { uploaded: 0, failed: 0, failedKeys: [], errorKey: null };
+  let latest: z.output<S> | null = null;
+  for (const [index, photo] of photos.entries()) {
+    try {
+      const { fileId, position } = await withRetry(async () => {
+        const auth = await api(`${basePath}/upload-auth`, { method: "POST", schema: photoUploadAuthSchema });
+        return { fileId: await uploadToImageKit(auth, photo), position: auth.position };
+      }, isTransient);
+      latest = await withRetry(() => api(basePath, { method: "POST", body: { fileId, position }, schema }), isTransient);
+      result.uploaded += 1;
+    } catch (error) {
+      result.failed += 1;
+      result.failedKeys.push(photo.key);
+      result.errorKey ??= error instanceof ApiError ? error.messageKey : "reports.photos.uploadFailed";
+      // Full, locked or photos switched off: the rest would fail the same way.
+      if (error instanceof ApiError && (error.status === 409 || error.status === 503)) {
+        const rest = photos.slice(index + 1);
+        result.failed += rest.length;
+        result.failedKeys.push(...rest.map((p) => p.key));
+        break;
+      }
+    }
+    onProgress?.(index + 1, photos.length);
+  }
+  return { result, latest };
+}
+
+/** Adds photos to one of the resident's reports (see uploadPhotos). */
 export function useAddReportPhotos() {
   const api = useApi();
   const queryClient = useQueryClient();
@@ -100,41 +137,7 @@ export function useAddReportPhotos() {
       photos: LocalPhoto[];
       onProgress?: (done: number, total: number) => void;
     }): Promise<PhotoUploadResult> => {
-      const result: PhotoUploadResult = { uploaded: 0, failed: 0, failedKeys: [], errorKey: null };
-      let latest: ReportDetail | null = null;
-      for (const [index, photo] of photos.entries()) {
-        try {
-          const { fileId, position } = await withRetry(async () => {
-            const auth = await api(`/reports/${reportId}/photos/upload-auth`, {
-              method: "POST",
-              schema: photoUploadAuthSchema,
-            });
-            return { fileId: await uploadToImageKit(auth, photo), position: auth.position };
-          }, isTransient);
-          latest = await withRetry(
-            () =>
-              api(`/reports/${reportId}/photos`, {
-                method: "POST",
-                body: { fileId, position },
-                schema: reportDetailSchema,
-              }),
-            isTransient,
-          );
-          result.uploaded += 1;
-        } catch (error) {
-          result.failed += 1;
-          result.failedKeys.push(photo.key);
-          result.errorKey ??= error instanceof ApiError ? error.messageKey : "reports.photos.uploadFailed";
-          // Full, locked or photos switched off: the rest would fail the same way.
-          if (error instanceof ApiError && (error.status === 409 || error.status === 503)) {
-            const rest = photos.slice(index + 1);
-            result.failed += rest.length;
-            result.failedKeys.push(...rest.map((p) => p.key));
-            break;
-          }
-        }
-        onProgress?.(index + 1, photos.length);
-      }
+      const { result, latest } = await uploadPhotos(api, `/reports/${reportId}/photos`, reportDetailSchema, photos, onProgress);
       if (latest) queryClient.setQueryData(reportKeys.detail(reportId), latest);
       return result;
     },

@@ -20,6 +20,7 @@ import { FormField } from "@/components/ui/FormField";
 import { MonthCalendar } from "@/components/ui/MonthCalendar";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { Screen } from "@/components/ui/Screen";
+import { SelectField } from "@/components/ui/SelectField";
 import { PhotoPicker } from "@/features/reports/components/PhotoPicker";
 import type { LocalPhoto } from "@/features/reports/photos";
 import { OpenAllDayNote } from "@/features/services/components/OpenAllDayNote";
@@ -126,8 +127,9 @@ export function NewLostFoundScreen() {
         control={control}
         name="category"
         render={({ field }) => (
-          <ChoiceGroup
+          <SelectField
             label={t("lostFound.form.category")}
+            placeholder={t("lostFound.form.categoryPlaceholder")}
             options={LOST_FOUND_CATEGORIES.map((c) => ({ value: c, label: t(`lostFound.categories.${c}`) }))}
             value={field.value}
             onChange={field.onChange}

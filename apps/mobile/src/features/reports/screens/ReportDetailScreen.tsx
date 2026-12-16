@@ -1,11 +1,9 @@
 import { REPORT_RULES, type ReportDetail, type ReportStatus } from "@abucaynon/shared";
-import { Image } from "expo-image";
 import { useLocalSearchParams } from "expo-router";
-import { CircleAlert, CircleCheck, ExternalLink, EyeOff, Upload, X } from "lucide-react-native";
+import { CircleAlert, CircleCheck, ExternalLink, EyeOff, Upload } from "lucide-react-native";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Linking, Modal, Platform, Pressable, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { Linking, Platform, Text, View } from "react-native";
 
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -21,6 +19,7 @@ import { colors, radii, spacing, typography } from "@/theme";
 
 import { useAddReportPhotos, useReport } from "../api";
 import { CATEGORY_ICONS } from "../categoryIcons";
+import { PhotoGallery } from "../components/PhotoGallery";
 import { PhotoPicker } from "../components/PhotoPicker";
 import { ReportMap } from "../components/ReportMap";
 import type { LocalPhoto } from "../photos";
@@ -101,10 +100,8 @@ function ReportDetailView({
   const [newPhotos, setNewPhotos] = useState<LocalPhoto[]>([]);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
-  const [viewing, setViewing] = useState<number | null>(null);
 
   const Icon = CATEGORY_ICONS[report.categoryCode];
-  const viewingPhoto = viewing !== null ? report.photos[viewing] : undefined;
 
   const upload = async () => {
     setUploadError(null);
@@ -191,44 +188,7 @@ function ReportDetailView({
       {report.photos.length > 0 ? (
         <View style={{ gap: spacing.sm }}>
           <SectionHeader title={t("reports.photos.title")} />
-          <View style={{ flexDirection: "row", gap: spacing.sm, flexWrap: "wrap" }}>
-            {report.photos.map((photo, i) =>
-              photo.thumbUrl ? (
-                <Pressable
-                  key={photo.id}
-                  accessibilityRole="imagebutton"
-                  accessibilityLabel={t("reports.photos.viewLabel", { n: i + 1 })}
-                  onPress={() => setViewing(i)}
-                  cssInterop={false}
-                  style={({ pressed }) => ({ width: 104, height: 104, opacity: pressed ? 0.8 : 1 })}
-                >
-                  <Image
-                    source={{ uri: photo.thumbUrl }}
-                    contentFit="cover"
-                    transition={150}
-                    style={{ flex: 1, borderRadius: radii.md, backgroundColor: colors.border }}
-                  />
-                </Pressable>
-              ) : (
-                <View
-                  key={photo.id}
-                  style={{
-                    width: 104,
-                    height: 104,
-                    borderRadius: radii.md,
-                    padding: spacing.xs,
-                    alignItems: "center",
-                    justifyContent: "center",
-                    backgroundColor: colors.border,
-                  }}
-                >
-                  <Text style={[typography.caption, { color: colors["text-secondary"], textAlign: "center" }]}>
-                    {t("reports.photos.unavailable")}
-                  </Text>
-                </View>
-              ),
-            )}
-          </View>
+          <PhotoGallery photos={report.photos} />
         </View>
       ) : null}
 
@@ -266,43 +226,6 @@ function ReportDetailView({
         </Card>
       </View>
 
-      <Modal
-        visible={viewingPhoto !== undefined}
-        animationType="fade"
-        onRequestClose={() => setViewing(null)}
-        supportedOrientations={["portrait"]}
-      >
-        <SafeAreaView style={{ flex: 1, backgroundColor: "#000000" }}>
-          <View style={{ flexDirection: "row", justifyContent: "flex-end", padding: spacing.sm }}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t("common.close")}
-              onPress={() => setViewing(null)}
-              cssInterop={false}
-              style={({ pressed }) => ({
-                minHeight: 48,
-                paddingHorizontal: spacing.md,
-                flexDirection: "row",
-                alignItems: "center",
-                gap: spacing.xs,
-                borderRadius: radii.pill,
-                backgroundColor: pressed ? "#333333" : "#1F1F1F",
-              })}
-            >
-              <X size={22} color="#FFFFFF" />
-              <Text style={[typography.label, { color: "#FFFFFF" }]}>{t("common.close")}</Text>
-            </Pressable>
-          </View>
-          {viewingPhoto?.url ? (
-            <Image
-              source={{ uri: viewingPhoto.url }}
-              contentFit="contain"
-              accessibilityLabel={t("reports.photos.photoLabel", { n: (viewing ?? 0) + 1 })}
-              style={{ flex: 1 }}
-            />
-          ) : null}
-        </SafeAreaView>
-      </Modal>
     </Screen>
   );
 }

@@ -18,6 +18,7 @@ import { SetupChecklist } from "@/features/me/components/SetupChecklist";
 import { VerificationBanner } from "@/features/me/components/VerificationBanner";
 import { setupStep } from "@/features/me/setup";
 import { useUnreadCount } from "@/features/notifications/api";
+import { PushPromptCard } from "@/features/push/components/PushPromptCard";
 import { ServiceGrid } from "@/features/services/components/ServiceGrid";
 import { errorMessageKey } from "@/lib/api";
 import { useRefreshOnFocus } from "@/lib/useRefreshOnFocus";
@@ -64,6 +65,8 @@ export function HomeScreen() {
         {/* Next step after sign-in: finish setup (consent, profile), then the hall visit. */}
         {me.data ? <SetupChecklist me={me.data} /> : null}
         {me.data && setupStep(me.data) === "hall" ? <VerificationBanner /> : null}
+        {/* Alerts are asked for only after onboarding (consent + profile), never on first launch. */}
+        {me.data && (setupStep(me.data) === "hall" || setupStep(me.data) === "done") ? <PushPromptCard /> : null}
 
         <View style={{ gap: spacing.sm }}>
           <SectionHeader title={t("home.servicesTitle")} />

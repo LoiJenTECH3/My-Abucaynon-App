@@ -9,7 +9,6 @@ import { useTranslation } from "react-i18next";
 import { Text, TextInput, View } from "react-native";
 
 import { Button } from "@/components/ui/Button";
-import { ChoiceGroup } from "@/components/ui/ChoiceGroup";
 import { FormField } from "@/components/ui/FormField";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { Screen } from "@/components/ui/Screen";
@@ -212,9 +211,8 @@ export function CompleteProfileScreen() {
         control={control}
         name="suffix"
         render={({ field }) => (
-          <ChoiceGroup
+          <SelectField
             label={`${t("profileForm.suffix")} (${t("common.optional")})`}
-            columns={4}
             options={[
               { value: NO_SUFFIX, label: t("profileForm.noSuffix") },
               ...SUFFIXES.map((s) => ({ value: s as string, label: s })),
@@ -270,8 +268,9 @@ export function CompleteProfileScreen() {
         control={control}
         name="sex"
         render={({ field }) => (
-          <ChoiceGroup
+          <SelectField
             label={t("profileForm.sex")}
+            placeholder={t("profileForm.sexPlaceholder")}
             options={[
               { value: "male", label: t("profileForm.male") },
               { value: "female", label: t("profileForm.female") },
@@ -289,6 +288,7 @@ export function CompleteProfileScreen() {
           <SelectField
             label={t("profileForm.civilStatus")}
             placeholder={t("profileForm.civilStatusPlaceholder")}
+            searchable
             options={CIVIL_STATUSES.map((c) => ({ value: c, label: t(`profileForm.civilStatuses.${c}`) }))}
             value={field.value}
             onChange={field.onChange}
@@ -300,9 +300,10 @@ export function CompleteProfileScreen() {
         control={control}
         name="purokId"
         render={({ field }) => (
-          <ChoiceGroup
+          <SelectField
             label={t("profileForm.purok")}
-            columns={3}
+            placeholder={t("reports.form.purokPlaceholder")}
+            searchable
             options={puroks.data.items.map((p) => ({ value: p.id, label: p.name }))}
             value={field.value}
             onChange={field.onChange}
@@ -325,6 +326,17 @@ export function CompleteProfileScreen() {
           />
         )}
       />
+      {/* Every resident lives here, so these are shown for context but can't be changed. */}
+      {(["barangay", "city", "province"] as const).map((key) => (
+        <FormField
+          key={key}
+          label={t(`profileForm.${key}`)}
+          value={t(`profileForm.${key}Value`)}
+          hint={key === "province" ? t("profileForm.fixedHint") : undefined}
+          editable={false}
+          style={{ backgroundColor: colors.surface, color: colors["text-secondary"] }}
+        />
+      ))}
       <Controller
         control={control}
         name="phone"

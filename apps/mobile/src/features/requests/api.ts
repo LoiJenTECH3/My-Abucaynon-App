@@ -7,6 +7,8 @@ import {
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { meKeys } from "@/features/me/api";
+import { uploadPhotos, type PhotoUploadResult } from "@/features/reports/api";
+import type { LocalPhoto } from "@/features/reports/photos";
 import { useApi } from "@/lib/api";
 
 export const requestKeys = {
@@ -68,6 +70,42 @@ export function useCreateRequest() {
       queryClient.setQueryData(requestKeys.detail(request.id), request);
       void queryClient.invalidateQueries({ queryKey: requestKeys.list });
       void queryClient.invalidateQueries({ queryKey: meKeys.activeItems });
+    },
+  });
+}
+
+/** Needs Info → sends the fixed details again; the request goes back to Under Review. */
+export function useResubmitRequest(id: string) {
+  const api = useApi();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: RequestCreateData) =>
+      api(`/requests/${id}/resubmit`, { method: "POST", body: input, schema: requestDetailSchema }),
+    onSuccess: (request) => {
+      queryClient.setQueryData(requestKeys.detail(request.id), request);
+      void queryClient.invalidateQueries({ queryKey: requestKeys.list });
+      void queryClient.invalidateQueries({ queryKey: meKeys.activeItems });
+    },
+  });
+}
+
+/** Adds photos of supporting papers to one of the resident's requests (up to 2). */
+export function useAddRequestAttachments() {
+  const api = useApi();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      requestId,
+      photos,
+      onProgress,
+    }: {
+      requestId: string;
+      photos: LocalPhoto[];
+      onProgress?: (done: number, total: number) => void;
+    }): Promise<PhotoUploadResult> => {
+      const { result, latest } = await uploadPhotos(api, `/requests/${requestId}/attachments`, requestDetailSchema, photos, onProgress);
+      if (latest) queryClient.setQueryData(requestKeys.detail(requestId), latest);
+      return result;
     },
   });
 }

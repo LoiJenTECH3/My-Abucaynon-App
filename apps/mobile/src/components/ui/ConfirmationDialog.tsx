@@ -1,10 +1,11 @@
-import { Modal, Text, View } from "react-native";
+import type { ReactNode } from "react";
+import { Modal, ScrollView, Text, View } from "react-native";
 
 import { colors, radii, spacing, typography } from "@/theme";
 
 import { Button } from "./Button";
 
-/** Accessible confirm/cancel dialog. `destructive` styles the confirm button red. */
+/** Accessible confirm/cancel dialog. `destructive` styles the confirm button red; `children` go under the message (e.g. a reason field). */
 export function ConfirmationDialog({
   visible,
   title,
@@ -15,6 +16,8 @@ export function ConfirmationDialog({
   onCancel,
   destructive = false,
   loading = false,
+  confirmDisabled = false,
+  children,
 }: {
   visible: boolean;
   title: string;
@@ -25,6 +28,8 @@ export function ConfirmationDialog({
   onCancel: () => void;
   destructive?: boolean;
   loading?: boolean;
+  confirmDisabled?: boolean;
+  children?: ReactNode;
 }) {
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel} statusBarTranslucent>
@@ -36,22 +41,26 @@ export function ConfirmationDialog({
           padding: spacing.lg,
         }}
       >
-        <View
+        <ScrollView
           accessibilityViewIsModal
-          style={{ backgroundColor: colors.background, borderRadius: radii.lg, padding: spacing.lg, gap: spacing.md }}
+          style={{ flexGrow: 0 }}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{ backgroundColor: colors.background, borderRadius: radii.lg, padding: spacing.lg, gap: spacing.md }}
         >
           <Text accessibilityRole="header" style={[typography.title, { fontSize: 22, color: colors.navy }]}>
             {title}
           </Text>
           <Text style={[typography.body, { color: colors["text-primary"] }]}>{message}</Text>
+          {children}
           <Button
             label={confirmLabel}
             variant={destructive ? "danger" : "primary"}
             loading={loading}
+            disabled={confirmDisabled}
             onPress={onConfirm}
           />
           <Button label={cancelLabel} variant="text" disabled={loading} onPress={onCancel} />
-        </View>
+        </ScrollView>
       </View>
     </Modal>
   );

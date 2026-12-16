@@ -4,6 +4,7 @@ import { Redirect, Stack } from "expo-router";
 import { CrashScreen } from "@/components/errors/CrashScreen";
 import { ErrorState, LoadingState } from "@/components/ui/StateViews";
 import { useMe } from "@/features/me/api";
+import { usePushSetup } from "@/features/push/push";
 import { errorMessageKey } from "@/lib/api";
 
 /** Crashes in the signed-in area render inside the providers, with the same way out. */
@@ -20,6 +21,7 @@ export { CrashScreen as ErrorBoundary };
 export default function AppLayout() {
   const { isLoaded, isSignedIn } = useAuth();
   const me = useMe();
+  usePushSetup(Boolean(me.data && !me.data.consentRequired && me.data.profile !== null));
 
   if (!isLoaded) return null;
   if (!isSignedIn) return <Redirect href="/sign-in" />;

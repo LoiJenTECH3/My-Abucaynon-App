@@ -11,12 +11,13 @@ import { CircleAlert, EyeOff, Send } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
-import { Pressable, Switch, Text, View } from "react-native";
+import { Text, View } from "react-native";
 
 import { FormField } from "@/components/ui/FormField";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { Screen } from "@/components/ui/Screen";
 import { SelectField } from "@/components/ui/SelectField";
+import { SwitchRow } from "@/components/ui/SwitchRow";
 import { ErrorState, LoadingState } from "@/components/ui/StateViews";
 import { useMe, usePuroks } from "@/features/me/api";
 import { ApiError, errorMessageKey } from "@/lib/api";
@@ -200,39 +201,13 @@ export function NewReportScreen() {
         control={control}
         name="hideIdentity"
         render={({ field }) => (
-          <Pressable
-            accessibilityRole="switch"
-            accessibilityState={{ checked: Boolean(field.value) }}
-            accessibilityLabel={t("reports.form.hideIdentity")}
-            accessibilityHint={t("reports.form.hideIdentityHint")}
-            onPress={() => field.onChange(!field.value)}
-            cssInterop={false}
-            style={({ pressed }) => ({
-              flexDirection: "row",
-              alignItems: "center",
-              gap: spacing.md,
-              padding: spacing.md,
-              borderRadius: radii.md,
-              borderWidth: 1,
-              borderColor: colors.border,
-              backgroundColor: pressed ? colors.surface : colors.background,
-            })}
-          >
-            <EyeOff size={24} color={colors.primary} />
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text style={[typography.label, { color: colors.navy }]}>{t("reports.form.hideIdentity")}</Text>
-              <Text style={[typography.caption, { color: colors["text-secondary"] }]}>
-                {t("reports.form.hideIdentityHint")}
-              </Text>
-            </View>
-            <Switch
-              value={Boolean(field.value)}
-              onValueChange={field.onChange}
-              accessibilityElementsHidden
-              importantForAccessibility="no-hide-descendants"
-              trackColor={{ true: colors["primary-light"], false: colors["field-border"] }}
-            />
-          </Pressable>
+          <SwitchRow
+            icon={EyeOff}
+            label={t("reports.form.hideIdentity")}
+            hint={t("reports.form.hideIdentityHint")}
+            value={Boolean(field.value)}
+            onChange={field.onChange}
+          />
         )}
       />
 

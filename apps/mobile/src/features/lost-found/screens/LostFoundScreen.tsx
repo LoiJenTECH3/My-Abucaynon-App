@@ -1,34 +1,28 @@
 import { router } from "expo-router";
-import { Plus, Search, X } from "lucide-react-native";
-import { useEffect, useState, type ReactElement } from "react";
+import { Plus, Search } from "lucide-react-native";
+import { useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, TextInput, View } from "react-native";
+import { View } from "react-native";
 
 import { ConfirmationDialog } from "@/components/ui/ConfirmationDialog";
 import { FilterChips } from "@/components/ui/FilterChips";
 import { InfiniteList } from "@/components/ui/InfiniteList";
+import { SearchBar } from "@/components/ui/SearchBar";
 import { FAB_CLEARANCE, FloatingActionButton } from "@/components/ui/FloatingActionButton";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { EmptyState } from "@/components/ui/StateViews";
 import { useCan } from "@/features/me/api";
 import { OpenAllDayNote } from "@/features/services/components/OpenAllDayNote";
 import { useProtectedAction } from "@/features/services/useProtectedAction";
+import { useDebounced } from "@/lib/useDebounced";
 import { useRefreshOnFocus } from "@/lib/useRefreshOnFocus";
-import { colors, radii, spacing, typography } from "@/theme";
+import { colors, spacing } from "@/theme";
 
 import { useLostFound, useMyLostFound } from "../api";
 import { LostFoundCard } from "../components/LostFoundCard";
 
 type Filter = "all" | "lost" | "found" | "mine";
 
-function useDebounced(value: string, ms = 400) {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => {
-    const id = setTimeout(() => setDebounced(value), ms);
-    return () => clearTimeout(id);
-  }, [value, ms]);
-  return debounced;
-}
 
 /**
  * Lost & Found board. Browsing is open to every resident; verified residents
@@ -56,7 +50,12 @@ export function LostFoundScreen() {
           { value: "found", label: t("lostFound.found") },
         ]}
       />
-      {filter !== "mine" ? <SearchBar value={search} onChange={setSearch} /> : null}
+      {filter !== "mine" ? <SearchBar
+          value={search}
+          onChange={setSearch}
+          label={t("lostFound.searchLabel")}
+          placeholder={t("lostFound.searchPlaceholder")}
+        /> : null}
       {canPost ? (
         <FilterChips
           label={t("lostFound.showLabel")}
@@ -126,54 +125,5 @@ function MineList({ header }: { header: ReactElement }) {
       renderItem={(item) => <LostFoundCard item={item} status={item.status} />}
       empty={<EmptyState icon={Search} title={t("lostFound.mineEmpty")} body={t("lostFound.mineEmptyBody")} />}
     />
-  );
-}
-
-/** Search box with a magnifier icon and a clear button (label kept for screen readers). */
-function SearchBar({ value, onChange }: { value: string; onChange: (value: string) => void }) {
-  const { t } = useTranslation();
-  return (
-    <View
-      style={{
-        minHeight: 56,
-        flexDirection: "row",
-        alignItems: "center",
-        gap: spacing.sm,
-        paddingLeft: spacing.md,
-        borderRadius: radii.lg,
-        borderWidth: 1.5,
-        borderColor: colors["field-border"],
-        backgroundColor: colors.background,
-      }}
-    >
-      <Search size={22} color={colors.navy} />
-      <TextInput
-        accessibilityLabel={t("lostFound.searchLabel")}
-        value={value}
-        onChangeText={onChange}
-        placeholder={t("lostFound.searchPlaceholder")}
-        placeholderTextColor={colors.placeholder}
-        returnKeyType="search"
-        autoCorrect={false}
-        style={[typography.body, { flex: 1, minHeight: 52, color: colors["text-primary"] }]}
-      />
-      {value ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t("lostFound.clearSearch")}
-          onPress={() => onChange("")}
-          cssInterop={false}
-          style={({ pressed }) => ({
-            width: 48,
-            height: 48,
-            alignItems: "center",
-            justifyContent: "center",
-            opacity: pressed ? 0.6 : 1,
-          })}
-        >
-          <X size={20} color={colors["text-secondary"]} />
-        </Pressable>
-      ) : null}
-    </View>
   );
 }

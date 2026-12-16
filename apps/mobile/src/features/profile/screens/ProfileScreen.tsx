@@ -16,6 +16,7 @@ import { VerificationBadge } from "@/components/ui/VerificationBadge";
 import { SETUP_ROUTES, setupStep } from "@/features/me/setup";
 import { useMe, useSetLocale } from "@/features/me/api";
 import { verificationState } from "@/features/me/verification";
+import { useUnregisterPush } from "@/features/push/push";
 import { errorMessageKey } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { useLanguageStore, type AppLanguage } from "@/stores/language";
@@ -34,6 +35,7 @@ export function ProfileScreen() {
   const { t, i18n } = useTranslation();
   const me = useMe();
   const { signOut } = useClerk();
+  const unregisterPush = useUnregisterPush();
   // Not chosen yet: show the language the app is using (the phone's, EN or FIL).
   const language = useLanguageStore((s) => s.language) ?? (i18n.language.startsWith("fil") ? "fil" : "en");
   const setLanguage = useLanguageStore((s) => s.setLanguage);
@@ -123,7 +125,10 @@ export function ProfileScreen() {
         onConfirm={() => {
           setDialog(null);
           setSigningOut(true);
-          signOut().catch(() => setSigningOut(false));
+          // Remove this phone's push token first, while the session can still call the API.
+          void unregisterPush()
+            .then(() => signOut())
+            .catch(() => setSigningOut(false));
         }}
       />
       <ConfirmationDialog

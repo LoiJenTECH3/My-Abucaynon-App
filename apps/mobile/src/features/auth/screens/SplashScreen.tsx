@@ -13,6 +13,7 @@ import { languageHydrated } from "@/stores/language";
 import { authImages } from "../assets";
 import { SPLASH_WAVES_HEIGHT, SplashWaves } from "../components/SplashWaves";
 
+/** Minimum time on screen so the splash doesn't just flash; real waits are Clerk + language below. */
 const SPLASH_DURATION_MS = 2500;
 /** splash-top.jpg is 1179×1939 (@3x) and starts right under the status bar. */
 const SKY_RATIO = 1179 / 1939;
