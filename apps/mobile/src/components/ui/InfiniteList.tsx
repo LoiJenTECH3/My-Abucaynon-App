@@ -22,6 +22,7 @@ export function InfiniteList<T extends { id: string }>({
   header,
   columns = 1,
   bottomInset = 0,
+  maxWidth,
 }: {
   query: UseInfiniteQueryResult<InfiniteData<PageShape<T>>>;
   renderItem: (item: T) => ReactElement;
@@ -31,9 +32,11 @@ export function InfiniteList<T extends { id: string }>({
   columns?: number;
   /** Extra space at the end, e.g. so a floating button never covers the last row. */
   bottomInset?: number;
+  /** Widest the column gets (default MAX_CONTENT_WIDTH); the staff desktop passes more. */
+  maxWidth?: number;
 }) {
   const items = query.data?.pages.flatMap((p) => p.items) ?? [];
-  const gutters = useSideGutters();
+  const gutters = useSideGutters(undefined, maxWidth);
   return (
     <FlatList
       // iOS: inset the content above the floating native tab bar so the last rows

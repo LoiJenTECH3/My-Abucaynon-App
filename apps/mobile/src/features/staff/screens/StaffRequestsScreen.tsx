@@ -17,6 +17,7 @@ import { useRefreshOnFocus } from "@/lib/useRefreshOnFocus";
 import { colors, spacing, typography } from "@/theme";
 
 import { useStaffRequests } from "../api";
+import { gridCell, useStaffGrid } from "./StaffDesktopDashboard";
 
 const STATUS_FILTERS = ["open", ...REQUEST_OPEN_STATUSES, "released", "rejected"] as const;
 type StatusFilter = (typeof STATUS_FILTERS)[number];
@@ -46,6 +47,7 @@ export function StaffRequestsScreen() {
 
   const requests = useStaffRequests({ q, status, documentCode: documentCode === ALL_DOCUMENTS ? undefined : documentCode });
   useRefreshOnFocus(requests.refetch);
+  const grid = useStaffGrid();
 
   const header = (
     <View style={{ gap: spacing.sm + 4 }}>
@@ -81,7 +83,12 @@ export function StaffRequestsScreen() {
     <InfiniteList
       query={requests}
       header={header}
-      renderItem={(request) => <RequestRow request={request} />}
+      {...grid}
+      renderItem={(request) => (
+        <View style={grid.columns ? gridCell : undefined}>
+          <RequestRow request={request} />
+        </View>
+      )}
       empty={<EmptyState icon={FileText} title={t("staff.requests.emptyTitle")} body={t("staff.requests.emptyBody")} />}
     />
   );

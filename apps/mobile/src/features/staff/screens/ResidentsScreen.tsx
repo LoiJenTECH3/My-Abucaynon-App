@@ -18,6 +18,7 @@ import { useRefreshOnFocus } from "@/lib/useRefreshOnFocus";
 import { spacing } from "@/theme";
 
 import { useResidents } from "../api";
+import { gridCell, useStaffGrid } from "./StaffDesktopDashboard";
 
 type Status = "all" | "unverified" | "verified";
 const ALL_PUROKS = 0;
@@ -42,6 +43,7 @@ export function ResidentsScreen() {
     verified: status === "all" ? undefined : status === "verified",
   });
   useRefreshOnFocus(residents.refetch);
+  const grid = useStaffGrid();
 
   const header = (
     <View style={{ gap: spacing.sm + 4 }}>
@@ -77,7 +79,12 @@ export function ResidentsScreen() {
     <InfiniteList
       query={residents}
       header={header}
-      renderItem={(resident) => <ResidentRow resident={resident} />}
+      {...grid}
+      renderItem={(resident) => (
+        <View style={grid.columns ? gridCell : undefined}>
+          <ResidentRow resident={resident} />
+        </View>
+      )}
       empty={<EmptyState icon={Users} title={t("staff.residents.emptyTitle")} body={t("staff.residents.emptyBody")} />}
     />
   );

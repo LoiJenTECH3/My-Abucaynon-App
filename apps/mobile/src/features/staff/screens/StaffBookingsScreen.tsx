@@ -1,5 +1,5 @@
 import { bookingDisplayStatus, type StaffBooking, type StaffBorrower, type StaffInventoryItem } from "@abucaynon/shared";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useIsFetching, useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, ChevronLeft, ChevronRight, Tent, Users } from "lucide-react-native";
 import { useCallback, useMemo, useState } from "react";
@@ -281,7 +281,9 @@ function Borrowers() {
 export function StaffBookingsScreen() {
   const { t } = useTranslation();
   const today = manilaDay(new Date());
-  const [view, setView] = useState<View_>("court");
+  // `?view=rentals` (from the dashboard's stock panel) opens on Rentals Inventory.
+  const params = useLocalSearchParams<{ view?: string }>();
+  const [view, setView] = useState<View_>(params.view === "rentals" ? "rentals" : "court");
   const [date, setDate] = useState(today);
   const [scope, setScope] = useState<RentalsScope>("day");
   const qc = useQueryClient();
