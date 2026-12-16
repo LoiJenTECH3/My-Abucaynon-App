@@ -1,23 +1,33 @@
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { TabList, TabSlot, TabTrigger, Tabs, type TabTriggerSlotProps } from "expo-router/ui";
-import { ArrowLeft, FileText, LayoutDashboard, Megaphone, Users, type LucideIcon } from "lucide-react-native";
+import { ArrowLeft, CalendarDays, FileText, LayoutDashboard, Megaphone, Users, type LucideIcon } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { Pressable, Text, View, useWindowDimensions } from "react-native";
 
+import { Avatar, initialsFrom } from "@/components/ui/Avatar";
+import { RoleBadge } from "@/components/ui/RoleBadge";
 import { authImages } from "@/features/auth/assets";
+import { useMe } from "@/features/me/api";
+import { useStaffSummary } from "@/features/staff/api";
 import { DESKTOP_WIDTH } from "@/features/staff/screens/StaffDesktopDashboard";
+import { badgeCount } from "@/lib/format";
 import { colors, radii, spacing, typography } from "@/theme";
 
 // `ref` is left out: expo-router types it as a component, not the Pressable element it really is (it still arrives in `props`).
-type TabButtonProps = Omit<TabTriggerSlotProps, "ref"> & { icon: LucideIcon; wide: boolean };
+type TabButtonProps = Omit<TabTriggerSlotProps, "ref"> & { icon: LucideIcon; wide: boolean; label: string; count?: number | null };
 
 /** Sidebar text on navy: white, and navy on the yellow active row (both AA). */
 const SIDEBAR_TEXT = "#FFFFFF";
 const SIDEBAR_PRESSED = "rgba(255,255,255,0.12)";
 
-/** A sidebar row on desktop (navy, yellow when active), a bottom-bar tab below that. Icon + visible label, 48dp+ tall. */
-function TabButton({ icon: Icon, wide, isFocused, children, ...props }: TabButtonProps) {
+/**
+ * A sidebar row on desktop (navy, yellow when active), a bottom-bar tab below that. Icon + visible label, 48dp+ tall.
+ * On the sidebar a yellow pill shows how many items wait in that tab's queue.
+ */
+function TabButton({ icon: Icon, wide, isFocused, label, count, ...props }: TabButtonProps) {
+  const { t } = useTranslation();
+  const pill = wide ? badgeCount(count ?? 0) : null;
   const color = wide ? (isFocused ? colors.navy : SIDEBAR_TEXT) : isFocused ? colors.primary : "#5F6B7A";
   const active = wide ? colors.accent : colors["primary-surface"];
   const pressedFill = wide ? SIDEBAR_PRESSED : colors.surface;
@@ -25,6 +35,7 @@ function TabButton({ icon: Icon, wide, isFocused, children, ...props }: TabButto
     <Pressable
       {...props}
       accessibilityRole="tab"
+      accessibilityLabel={pill ? t("staff.web.navCountA11y", { label, count }) : label}
       accessibilityState={{ selected: Boolean(isFocused) }}
       cssInterop={false}
       style={({ pressed }) => ({
@@ -40,7 +51,20 @@ function TabButton({ icon: Icon, wide, isFocused, children, ...props }: TabButto
       })}
     >
       <Icon size={wide ? 24 : 22} color={color} />
-      <Text style={[wide ? typography.button : typography.label, { color }]}>{children}</Text>
+      <Text style={[wide ? typography.button : typography.label, { color, flex: wide ? 1 : undefined }]}>{label}</Text>
+      {pill ? (
+        <View
+          style={{
+            minWidth: 28,
+            paddingHorizontal: 8,
+            borderRadius: radii.pill,
+            backgroundColor: isFocused ? colors.navy : colors.accent,
+            alignItems: "center",
+          }}
+        >
+          <Text style={[typography.label, { color: isFocused ? SIDEBAR_TEXT : colors.navy }]}>{pill}</Text>
+        </View>
+      ) : null}
     </Pressable>
   );
 }
@@ -53,11 +77,16 @@ function TabButton({ icon: Icon, wide, isFocused, children, ...props }: TabButto
 export default function StaffWebLayout() {
   const { t } = useTranslation();
   const wide = useWindowDimensions().width >= DESKTOP_WIDTH;
+  const summary = useStaffSummary().data;
+  const me = useMe().data;
+  const p = me?.profile;
+  const fullName = p ? [p.firstName, p.lastName].join(" ") : (me?.email ?? "");
 
   const triggers = [
     { name: "staff", href: "/staff", icon: LayoutDashboard, label: t("staff.tabs.dashboard") },
-    { name: "requests", href: "/requests", icon: FileText, label: t("staff.tabs.requests") },
-    { name: "residents", href: "/residents", icon: Users, label: t("staff.tabs.residents") },
+    { name: "requests", href: "/requests", icon: FileText, label: t("staff.tabs.requests"), count: summary?.requestsPending },
+    { name: "bookings", href: "/bookings", icon: CalendarDays, label: t("staff.tabs.bookings"), count: summary?.bookingsPending },
+    { name: "residents", href: "/residents", icon: Users, label: t("staff.tabs.residents"), count: summary?.residentsToVerify },
     { name: "manage-announcements", href: "/manage-announcements", icon: Megaphone, label: t("staff.tabs.announcements") },
   ] as const;
 
@@ -96,11 +125,32 @@ export default function StaffWebLayout() {
         ) : null}
         {triggers.map((tab) => (
           <TabTrigger key={tab.name} name={tab.name} asChild>
-            <TabButton icon={tab.icon} wide={wide}>
-              {tab.label}
-            </TabButton>
+            <TabButton icon={tab.icon} wide={wide} label={tab.label} count={"count" in tab ? tab.count : null} />
           </TabTrigger>
         ))}
+        {wide && me ? (
+          <View
+            accessible
+            accessibilityLabel={t("staff.web.signedInAs", { name: fullName })}
+            style={{
+              marginTop: "auto",
+              flexDirection: "row",
+              alignItems: "center",
+              gap: spacing.sm,
+              padding: spacing.sm,
+              borderRadius: radii.md,
+              backgroundColor: colors["navy-soft"],
+            }}
+          >
+            <Avatar initials={initialsFrom(fullName, me.email ?? "")} size={44} />
+            <View style={{ flex: 1, gap: 4, alignItems: "flex-start" }}>
+              <Text style={[typography.label, { color: SIDEBAR_TEXT }]} numberOfLines={1}>
+                {fullName}
+              </Text>
+              <RoleBadge role={me.role} size="sm" />
+            </View>
+          </View>
+        ) : null}
         {wide ? (
           <Pressable
             accessibilityRole="link"
@@ -108,7 +158,7 @@ export default function StaffWebLayout() {
             onPress={() => router.replace("/home")}
             cssInterop={false}
             style={({ pressed }) => ({
-              marginTop: "auto",
+              marginTop: me ? 0 : "auto",
               minHeight: 48,
               flexDirection: "row",
               alignItems: "center",

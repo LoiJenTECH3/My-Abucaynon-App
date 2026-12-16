@@ -14,4 +14,5 @@ export const QUEUES: { key: keyof StaffSummary; icon: LucideIcon; color: string;
 export const QUEUE_LINKS: Partial<Record<keyof StaffSummary, () => void>> = {
   residentsToVerify: () => router.push({ pathname: "/residents", params: { verified: "false" } }),
   requestsPending: () => router.push("/requests"),
+  bookingsPending: () => router.push("/bookings"),
 };

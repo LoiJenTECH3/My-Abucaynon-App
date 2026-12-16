@@ -4,7 +4,8 @@
  *
  * - Always: sample announcements and activities (with Unsplash photos when
  *   UNSPLASH_ACCESS_KEY is set), 3 lost & found posts (also with photos), a court block,
- *   5 Booked court reservations and 5 equipment rentals in December 2026.
+ *   5 Booked court reservations and 5 equipment rentals in December 2026, each by
+ *   one of 9 sample residents (made-up names, no Clerk account, clerk id "demo_resident_*").
  * - With SEED_DEMO_CLERK_ID (a Clerk user who has opened the app once, so their
  *   `users` row exists): 3 document requests, 3 reports (each in a different
  *   status, with its status history), bookings and notifications for them.
@@ -28,7 +29,9 @@ import {
   reportCategories,
   reportStatusHistory,
   reports,
+  profiles,
   requestStatusHistory,
+  roles,
   users,
 } from "./schema";
 
@@ -36,6 +39,53 @@ config({ path: new URL("../../../.env", import.meta.url).pathname, quiet: true }
 
 /** Marker on every demo row (purpose/description/title), used by --clear. */
 const DEMO = "[demo]";
+
+/** clerk_user_id prefix of the sample residents (they have no Clerk account and can't sign in). */
+const DEMO_RESIDENT = "demo_resident_";
+
+/** Made-up residents who "own" the demo bookings, so staff screens show a name. */
+const SAMPLE_RESIDENTS = {
+  maria: { firstName: "Maria", lastName: "Santos", sex: "female", purokId: 2, birthdate: "1978-04-12" },
+  jose: { firstName: "Jose", lastName: "Reyes", sex: "male", purokId: 3, birthdate: "1985-09-03" },
+  ana: { firstName: "Ana", lastName: "Cruz", sex: "female", purokId: 5, birthdate: "1992-01-25" },
+  pedro: { firstName: "Pedro", lastName: "Bautista", sex: "male", purokId: 4, birthdate: "1969-11-30" },
+  liza: { firstName: "Liza", lastName: "Mendoza", sex: "female", purokId: 7, birthdate: "1988-06-18" },
+  ramon: { firstName: "Ramon", lastName: "Garcia", sex: "male", purokId: 1, birthdate: "1974-02-07" },
+  carmela: { firstName: "Carmela", lastName: "Villanueva", sex: "female", purokId: 6, birthdate: "1956-08-21" },
+  eduardo: { firstName: "Eduardo", lastName: "Ramos", sex: "male", purokId: 8, birthdate: "1990-12-02" },
+  rosalinda: { firstName: "Rosalinda", lastName: "Abuyen", sex: "female", purokId: 9, birthdate: "1981-05-14" },
+} as const;
+type SampleResident = keyof typeof SAMPLE_RESIDENTS;
+
+/** Creates the sample residents (verified, with a profile) and returns their user ids. */
+async function sampleResidents(db: ReturnType<typeof createDb>["db"]): Promise<Record<SampleResident, string>> {
+  const [resident] = await db.select({ id: roles.id }).from(roles).where(eq(roles.key, "resident"));
+  if (!resident) throw new Error("resident role missing: run pnpm db:seed first");
+  const ids = {} as Record<SampleResident, string>;
+  let n = 0;
+  for (const [key, p] of Object.entries(SAMPLE_RESIDENTS) as [SampleResident, (typeof SAMPLE_RESIDENTS)[SampleResident]][]) {
+    n += 1;
+    const [user] = await db
+      .insert(users)
+      .values({ clerkUserId: `${DEMO_RESIDENT}${key}`, roleId: resident.id, verifiedAt: new Date(), locale: "en" })
+      .returning({ id: users.id });
+    if (!user) throw new Error(`sample resident ${key} not created`);
+    await db.insert(profiles).values({
+      userId: user.id,
+      firstName: p.firstName,
+      lastName: p.lastName,
+      birthdate: p.birthdate,
+      sex: p.sex,
+      civilStatus: "married",
+      purokId: p.purokId,
+      addressLine: `${n} Sample St.`,
+      // Made-up numbers (0900 000 000x) so no real phone is ever shown in a demo.
+      phone: `0900000000${n}`,
+    });
+    ids[key] = user.id;
+  }
+  return ids;
+}
 
 const day = 24 * 60 * 60 * 1000;
 const at = (daysFromNow: number, hour: number) => {
@@ -75,6 +125,8 @@ async function clear(db: ReturnType<typeof createDb>["db"]) {
   await db.transaction(async (tx) => {
     await tx.delete(notifications).where(eq(notifications.type, "demo"));
     await tx.delete(bookings).where(like(bookings.purpose, `${DEMO}%`));
+    // Profiles go with them (cascade).
+    await tx.delete(users).where(like(users.clerkUserId, `${DEMO_RESIDENT}%`));
     await tx.delete(reports).where(like(reports.description, `${DEMO}%`));
     await tx.delete(documentRequests).where(like(documentRequests.purpose, `${DEMO}%`));
     await tx.delete(lostFoundItems).where(like(lostFoundItems.description, `${DEMO}%`));
@@ -213,16 +265,17 @@ async function main() {
       endsAt: at(5, 9),
     }).onConflictDoNothing();
 
-    // 5 Booked court reservations by other residents in December 2026 (no user
-    // attached, so every resident sees them as "Booked"). Two take the whole day so
+    // 5 Booked court reservations by the sample residents in December 2026 (every
+    // real resident sees them as "Booked"). Two take the whole day so
     // the calendar shows both "fully booked" and "some hours free" days. Rows that
     // would overlap a real booking are skipped (exclusion constraint).
-    const decemberCourt: { date: string; from: number; to: number; purpose: string }[] = [
-      { date: "2026-12-14", from: 7, to: 25, purpose: "Barangay Christmas sports fest" },
-      { date: "2026-12-18", from: 17, to: 21, purpose: "Purok 3 basketball league" },
-      { date: "2026-12-20", from: 8, to: 12, purpose: "Zumba for seniors" },
-      { date: "2026-12-27", from: 7, to: 25, purpose: "Year-end basketball tournament finals" },
-      { date: "2026-12-30", from: 13, to: 17, purpose: "Purok 7 family day" },
+    const residents = await sampleResidents(db);
+    const decemberCourt: { date: string; from: number; to: number; purpose: string; by: SampleResident }[] = [
+      { date: "2026-12-14", from: 7, to: 25, purpose: "Barangay Christmas sports fest", by: "ramon" },
+      { date: "2026-12-18", from: 17, to: 21, purpose: "Purok 3 basketball league", by: "jose" },
+      { date: "2026-12-20", from: 8, to: 12, purpose: "Zumba for seniors", by: "carmela" },
+      { date: "2026-12-27", from: 7, to: 25, purpose: "Year-end basketball tournament finals", by: "eduardo" },
+      { date: "2026-12-30", from: 13, to: 17, purpose: "Purok 7 family day", by: "liza" },
     ];
     // Hours past 23 run into the next day (25 = 1:00 AM).
     const manila = (date: string, hour: number) => new Date(Date.parse(`${date}T00:00:00+08:00`) + hour * 3_600_000);
@@ -231,7 +284,7 @@ async function main() {
         .insert(bookings)
         .values({
           kind: "court",
-          userId: null,
+          userId: residents[b.by],
           status: "approved",
           purpose: `${DEMO} ${b.purpose}`,
           startsAt: manila(b.date, b.from),
@@ -241,14 +294,14 @@ async function main() {
         .onConflictDoNothing();
     }
 
-    // Equipment rented by other residents in December 2026 (no user attached), so
+    // Equipment rented by the sample residents in December 2026, so
     // the rental screen shows fewer left; Dec 24–25 rents every tent ("none left").
-    const decemberEquipment: { from: string; to: string; purpose: string; qty: Record<string, number> }[] = [
-      { from: "2026-12-13", to: "2026-12-15", purpose: "Purok 2 wake", qty: { chairs: 40, tables: 6, tents: 2 } },
-      { from: "2026-12-14", to: "2026-12-14", purpose: "Christmas sports fest", qty: { chairs: 25, tables: 4 } },
-      { from: "2026-12-19", to: "2026-12-20", purpose: "Purok 5 wedding reception", qty: { chairs: 60, tables: 10, tents: 3 } },
-      { from: "2026-12-24", to: "2026-12-25", purpose: "Christmas Eve family gathering", qty: { chairs: 50, tables: 8, tents: 4 } },
-      { from: "2026-12-31", to: "2026-12-31", purpose: "New Year's Eve party", qty: { chairs: 30, tables: 5, tents: 1 } },
+    const decemberEquipment: { from: string; to: string; purpose: string; qty: Record<string, number>; by: SampleResident }[] = [
+      { from: "2026-12-13", to: "2026-12-15", purpose: "Purok 2 wake", qty: { chairs: 40, tables: 6, tents: 2 }, by: "maria" },
+      { from: "2026-12-14", to: "2026-12-14", purpose: "Christmas sports fest", qty: { chairs: 25, tables: 4 }, by: "ramon" },
+      { from: "2026-12-19", to: "2026-12-20", purpose: "Purok 5 wedding reception", qty: { chairs: 60, tables: 10, tents: 3 }, by: "ana" },
+      { from: "2026-12-24", to: "2026-12-25", purpose: "Christmas Eve family gathering", qty: { chairs: 50, tables: 8, tents: 4 }, by: "pedro" },
+      { from: "2026-12-31", to: "2026-12-31", purpose: "New Year's Eve party", qty: { chairs: 30, tables: 5, tents: 1 }, by: "rosalinda" },
     ];
     const inventory = await db.select({ id: inventoryItems.id, code: inventoryItems.code }).from(inventoryItems);
     for (const e of decemberEquipment) {
@@ -256,7 +309,7 @@ async function main() {
         .insert(bookings)
         .values({
           kind: "equipment",
-          userId: null,
+          userId: residents[e.by],
           status: "approved",
           purpose: `${DEMO} ${e.purpose}`,
           startsAt: manila(e.from, 0),

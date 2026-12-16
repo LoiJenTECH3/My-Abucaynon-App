@@ -107,3 +107,22 @@ export async function updateAnnouncement(db: Database, storage: PhotoStorage, ac
   if (oldFileId) await storage.deleteFile(oldFileId).catch(() => undefined);
   return { announcement: toAnnouncementDto(row), broadcast: row.urgent && row.broadcastAt === null };
 }
+
+/** Removes an announcement for good. The audit entry keeps what it said; its image is deleted after commit. */
+export async function deleteAnnouncement(db: Database, storage: PhotoStorage, actor: Actor, id: string): Promise<void> {
+  const fileId = await db.transaction(async (tx) => {
+    const [before] = await tx.delete(announcements).where(eq(announcements.id, id)).returning();
+    if (!before) throw errors.notFound();
+    await audit(tx, {
+      actorId: actor.id,
+      action: "announcement.delete",
+      entityType: "announcement",
+      entityId: id,
+      before: { title: before.title, body: before.body, category: before.category, pinned: before.pinned, urgent: before.urgent, imagePath: before.imagePath },
+      ip: actor.ip,
+    });
+    return before.imageFileId;
+  });
+  // After commit: a failed cleanup must never bring the post back.
+  if (fileId) await storage.deleteFile(fileId).catch(() => undefined);
+}

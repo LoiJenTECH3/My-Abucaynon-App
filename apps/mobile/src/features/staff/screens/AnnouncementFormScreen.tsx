@@ -30,7 +30,7 @@ import type { LocalPhoto } from "@/features/reports/photos";
 import { ApiError, errorMessageKey } from "@/lib/api";
 import { radii, spacing } from "@/theme";
 
-import { useSaveAnnouncement } from "../api";
+import { useDeleteAnnouncement, useSaveAnnouncement } from "../api";
 
 /** `/manage-announcements/new` creates; `/manage-announcements/<id>` edits. */
 export function AnnouncementFormScreen() {
@@ -52,6 +52,8 @@ function AnnouncementForm({ existing }: { existing?: Announcement }) {
   const { t } = useTranslation();
   const canPush = useCan("announcements.push");
   const save = useSaveAnnouncement(existing?.id);
+  const remove = useDeleteAnnouncement();
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [photo, setPhoto] = useState<LocalPhoto | null>(null);
   const [removeImage, setRemoveImage] = useState(false);
   const [confirmUrgent, setConfirmUrgent] = useState<AnnouncementData | null>(null);
@@ -175,6 +177,18 @@ function AnnouncementForm({ existing }: { existing?: Announcement }) {
         <ErrorState messageKey={errorMessageKey(save.error)} />
       ) : null}
       <PrimaryButton label={t(existing ? "staff.announcements.saveChanges" : "staff.announcements.publish")} loading={save.isPending} onPress={() => void onSave()} />
+      {existing ? (
+        <>
+          {remove.isError ? <ErrorState messageKey={errorMessageKey(remove.error)} /> : null}
+          <Button
+            variant="danger"
+            icon={Trash2}
+            label={t("staff.announcements.delete")}
+            loading={remove.isPending}
+            onPress={() => setConfirmDelete(true)}
+          />
+        </>
+      ) : null}
 
       <ConfirmationDialog
         visible={confirmUrgent !== null}
@@ -186,6 +200,22 @@ function AnnouncementForm({ existing }: { existing?: Announcement }) {
         onConfirm={() => {
           if (confirmUrgent) submit(confirmUrgent);
           setConfirmUrgent(null);
+        }}
+      />
+      <ConfirmationDialog
+        visible={confirmDelete}
+        destructive
+        title={t("staff.announcements.deleteConfirmTitle")}
+        message={t("staff.announcements.deleteConfirmBody")}
+        confirmLabel={t("staff.announcements.delete")}
+        cancelLabel={t("common.cancel")}
+        onCancel={() => setConfirmDelete(false)}
+        onConfirm={() => {
+          setConfirmDelete(false);
+          if (existing)
+            remove.mutate(existing.id, {
+              onSuccess: () => (router.canGoBack() ? router.back() : router.replace("/manage-announcements")),
+            });
         }}
       />
     </Screen>

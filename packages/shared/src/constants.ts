@@ -34,6 +34,23 @@ export const HALL_HOURS = {
   ],
 } as const;
 
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+/** The hall session open at `now` (Asia/Manila), or null when the hall is closed. */
+export function hallSessionAt(now: Date): { open: string; close: string } | null {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: TIMEZONE,
+    weekday: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(now);
+  const part = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+  if (!(HALL_HOURS.days as readonly number[]).includes(WEEKDAYS.indexOf(part("weekday")))) return null;
+  const time = `${part("hour")}:${part("minute")}`;
+  return HALL_HOURS.sessions.find((s) => time >= s.open && time < s.close) ?? null;
+}
+
 export const SUFFIXES = ["Jr.", "Sr.", "II", "III", "IV", "V"] as const;
 export const SEXES = ["male", "female"] as const;
 export const CIVIL_STATUSES = ["single", "married", "widowed", "separated"] as const;

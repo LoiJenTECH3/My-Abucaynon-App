@@ -179,3 +179,47 @@ export const bookingDetailSchema = bookingSummarySchema.extend({
   cancelBy: isoDateTime,
 });
 export type BookingDetail = z.infer<typeof bookingDetailSchema>;
+
+// ── Staff monitoring (view only; processing comes in Sprint 9) ─────────
+
+export const staffBookingsDayQuerySchema = z.object({ date: dateString });
+
+/** A booking as staff see it. A court block has no resident and its label in `reason`. */
+export const staffBookingSchema = bookingSummarySchema.extend({
+  /** null for a staff block or a deleted account. */
+  residentName: z.string().nullable(),
+  purpose: z.string().nullable(),
+  reason: z.string().nullable(),
+});
+export type StaffBooking = z.infer<typeof staffBookingSchema>;
+
+/** Court bookings and blocks touching one day's open hours, earliest first. */
+export const staffCourtDaySchema = z.object({ date: z.string(), bookings: z.array(staffBookingSchema) });
+export type StaffCourtDay = z.infer<typeof staffCourtDaySchema>;
+
+/** One item on one day: held for Pending/Booked rentals, out (picked up), and what is left. */
+export const staffInventoryItemSchema = z.object({
+  code: z.enum(EQUIPMENT_CODES),
+  totalOwned: z.number().int().nonnegative(),
+  reserved: z.number().int().nonnegative(),
+  out: z.number().int().nonnegative(),
+  available: z.number().int().nonnegative(),
+});
+export type StaffInventoryItem = z.infer<typeof staffInventoryItemSchema>;
+
+export const staffInventoryDaySchema = z.object({
+  date: z.string(),
+  items: z.array(staffInventoryItemSchema),
+  /** Rentals holding equipment that day, earliest first. */
+  rentals: z.array(staffBookingSchema),
+});
+export type StaffInventoryDay = z.infer<typeof staffInventoryDaySchema>;
+
+/** Everyone holding or reserving equipment now (Reserved, Paid, Booked, Picked Up), earliest pickup first. */
+export const staffBorrowerSchema = staffBookingSchema.extend({
+  /** Opens the resident's record; null for a deleted account. */
+  userId: z.uuid().nullable(),
+  purokName: z.string().nullable(),
+});
+export type StaffBorrower = z.infer<typeof staffBorrowerSchema>;
+export const staffBorrowersPageSchema = pageSchema(staffBorrowerSchema);

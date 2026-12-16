@@ -4,6 +4,10 @@ import {
   residentDetailSchema,
   requestTurnaroundSchema,
   residentsPageSchema,
+  courtMonthSchema,
+  staffBorrowersPageSchema,
+  staffCourtDaySchema,
+  staffInventoryDaySchema,
   staffRequestDetailSchema,
   staffRequestsPageSchema,
   staffSummarySchema,
@@ -28,6 +32,11 @@ export type RequestFilters = { q: string; status: string; documentCode?: Documen
 export const staffKeys = {
   summary: ["staff", "summary"] as const,
   turnaround: ["staff", "analytics", "turnaround"] as const,
+  bookings: ["staff", "bookings"] as const,
+  courtMonth: (month: string) => ["staff", "bookings", "court-month", month] as const,
+  courtDay: (date: string) => ["staff", "bookings", "court", date] as const,
+  borrowers: ["staff", "bookings", "borrowers"] as const,
+  inventoryDay: (date: string) => ["staff", "bookings", "inventory", date] as const,
   residents: ["staff", "residents"] as const,
   residentList: (f: ResidentFilters) => ["staff", "residents", "list", f] as const,
   resident: (id: string) => ["staff", "residents", "detail", id] as const,
@@ -85,6 +94,64 @@ export function useStaffSummary() {
     queryKey: staffKeys.summary,
     queryFn: ({ signal }) => api("/staff/summary", { schema: staffSummarySchema, signal }),
     enabled: Boolean(me?.isStaff),
+  });
+}
+
+/** Deletes an announcement for good (staff, announcements.manage). */
+export function useDeleteAnnouncement() {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api(`/staff/announcements/${id}`, { method: "DELETE" }),
+    onSuccess: (_data, id) => {
+      qc.removeQueries({ queryKey: announcementKeys.detail(id) });
+      void qc.invalidateQueries({ queryKey: announcementKeys.all });
+    },
+  });
+}
+
+/** Court bookings and blocks on one Manila day ("YYYY-MM-DD"). View only. */
+export function useStaffCourtDay(date: string, enabled = true) {
+  const api = useApi();
+  return useQuery({
+    queryKey: staffKeys.courtDay(date),
+    queryFn: ({ signal }) => api(`/staff/bookings/court?date=${date}`, { schema: staffCourtDaySchema, signal }),
+    enabled,
+  });
+}
+
+/** Court calendar markers for one month ("YYYY-MM"): fully held days and days with some hours held. */
+export function useStaffCourtMonth(month: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: staffKeys.courtMonth(month),
+    queryFn: ({ signal }) => api(`/staff/bookings/court/month?month=${month}`, { schema: courtMonthSchema, signal }),
+  });
+}
+
+/** Equipment stock and rentals on one Manila day. View only. */
+export function useStaffInventoryDay(date: string, enabled = true) {
+  const api = useApi();
+  return useQuery({
+    queryKey: staffKeys.inventoryDay(date),
+    queryFn: ({ signal }) => api(`/staff/bookings/inventory?date=${date}`, { schema: staffInventoryDaySchema, signal }),
+    enabled,
+  });
+}
+
+/** Everyone holding or reserving equipment now, earliest pickup first, 20 per page. */
+export function useStaffBorrowers(enabled = true) {
+  const api = useApi();
+  return useInfiniteQuery({
+    queryKey: staffKeys.borrowers,
+    initialPageParam: null as string | null,
+    queryFn: ({ pageParam, signal }) => {
+      const qs = new URLSearchParams({ limit: "20" });
+      if (pageParam) qs.set("cursor", pageParam);
+      return api(`/staff/bookings/borrowers?${qs.toString()}`, { schema: staffBorrowersPageSchema, signal });
+    },
+    getNextPageParam: (last) => last.nextCursor,
+    enabled,
   });
 }
 

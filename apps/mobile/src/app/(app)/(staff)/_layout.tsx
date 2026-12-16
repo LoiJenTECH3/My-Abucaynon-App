@@ -26,6 +26,10 @@ export default function StaffTabsLayout() {
         <NativeTabs.Trigger.Label selectedStyle={{ color: SELECTED }}>{t("staff.tabs.requests")}</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: "doc.text", selected: "doc.text.fill" }} md="description" selectedColor={SELECTED} />
       </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="bookings">
+        <NativeTabs.Trigger.Label selectedStyle={{ color: SELECTED }}>{t("staff.tabs.bookings")}</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf={{ default: "calendar", selected: "calendar.circle.fill" }} md="event" selectedColor={SELECTED} />
+      </NativeTabs.Trigger>
       <NativeTabs.Trigger name="residents">
         <NativeTabs.Trigger.Label selectedStyle={{ color: SELECTED }}>{t("staff.tabs.residents")}</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: "person.2", selected: "person.2.fill" }} md="group" selectedColor={SELECTED} />

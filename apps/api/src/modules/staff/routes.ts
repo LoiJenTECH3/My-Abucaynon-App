@@ -2,8 +2,11 @@ import { bookings, documentRequests, profiles, reports, users, type Database } f
 import {
   STAFF_PERMISSIONS,
   announcementInputSchema,
+  courtMonthQuerySchema,
+  pageQuerySchema,
   requestTransitionSchema,
   residentsQuerySchema,
+  staffBookingsDayQuerySchema,
   staffRequestsQuerySchema,
   verifyResidentSchema,
   type StaffSummary,
@@ -21,7 +24,8 @@ import { idempotencyKey } from "../../lib/idempotency";
 import type { PhotoStorage } from "../../lib/storage";
 import { parse } from "../../lib/validate";
 import { currentUser, requireAnyPermission, requirePermission } from "../../middleware/auth";
-import { announcementUploadAuth, createAnnouncement, updateAnnouncement } from "../announcements/manage";
+import { announcementUploadAuth, createAnnouncement, deleteAnnouncement, updateAnnouncement } from "../announcements/manage";
+import { courtMonth, listBorrowers, staffCourtDay, staffInventoryDay } from "../bookings/service";
 import { getForStaff, listQueue, processRequest, requestTurnaround } from "../requests/service";
 import { getResident, listResidents, verifyResident } from "./residents";
 
@@ -115,6 +119,30 @@ export function staffRoutes(db: Database, storage: PhotoStorage) {
     const result = await updateAnnouncement(db, storage, actor(req), id, parse(announcementInputSchema, req.body));
     if (result.broadcast) void broadcast(id);
     res.json(result.announcement);
+  });
+
+  router.delete("/announcements/:id", manage, async (req, res) => {
+    await deleteAnnouncement(db, storage, actor(req), routeId(req.params.id));
+    res.status(204).end();
+  });
+
+  // ── Bookings monitoring (view only; Sprint 9 adds the actions) ──
+  router.get("/bookings/court", requirePermission("bookings.process"), async (req, res) => {
+    res.json(await staffCourtDay(db, parse(staffBookingsDayQuerySchema, req.query).date));
+  });
+
+  /** Calendar markers (full / some hours free), the same counts residents see. */
+  router.get("/bookings/court/month", requirePermission("bookings.process"), async (req, res) => {
+    res.json(await courtMonth(db, parse(courtMonthQuerySchema, req.query).month));
+  });
+
+  router.get("/bookings/inventory", requireAnyPermission(["bookings.process", "inventory.manage"]), async (req, res) => {
+    res.json(await staffInventoryDay(db, parse(staffBookingsDayQuerySchema, req.query).date));
+  });
+
+  router.get("/bookings/borrowers", requireAnyPermission(["bookings.process", "inventory.manage"]), async (req, res) => {
+    const { cursor, limit } = parse(pageQuerySchema, req.query);
+    res.json(await listBorrowers(db, cursor, limit));
   });
 
   // ── Document requests (Sprint 5) ──

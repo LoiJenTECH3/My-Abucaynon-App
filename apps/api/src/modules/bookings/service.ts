@@ -1,4 +1,4 @@
-import { bookingLines, bookings, inventoryItems, notifications, settings, users, type Database, type Tx } from "@abucaynon/db";
+import { bookingLines, bookings, inventoryItems, notifications, profiles, puroks, settings, users, type Database, type Tx } from "@abucaynon/db";
 import {
   BOOKED_STATUSES,
   BOOKING_RULES,
@@ -17,12 +17,17 @@ import {
   type EquipmentAvailability,
   type EquipmentBookingCreateData,
   type EquipmentCode,
+  type StaffBooking,
+  type StaffBorrower,
+  type StaffCourtDay,
+  type StaffInventoryDay,
 } from "@abucaynon/shared";
 import { and, asc, desc, eq, gt, inArray, isNull, like, lt, or, sql, type SQL } from "drizzle-orm";
 
 import { decodeCursor, paginate } from "../../lib/cursor";
 import { errors } from "../../lib/errors";
 import type { CurrentUser } from "../../types";
+import { fullName } from "../staff/residents";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -567,4 +572,126 @@ export async function expirePendingBookings(db: Database, now = new Date()): Pro
     }
     return expired.length;
   });
+}
+
+// ── Staff monitoring (view only) ──────────────────────────────────────
+
+/** Closed bookings that no longer hold anything are left off the staff day views. */
+const CLOSED: BookingStatus[] = ["cancelled", "rejected", "expired"];
+
+/** Bookings of one kind overlapping [from, to), earliest first, with the resident's name. */
+async function staffBookings(db: Database, kind: "court" | "equipment", from: Date, to: Date): Promise<StaffBooking[]> {
+  const rows = await db
+    .select({
+      ...summaryColumns,
+      purpose: bookings.purpose,
+      reason: bookings.reason,
+      // Left join: blocks have no resident, and a deleted account keeps its bookings without a name.
+      residentName: sql<string | null>`nullif(${fullName}, '')`,
+    })
+    .from(bookings)
+    .leftJoin(profiles, eq(profiles.userId, bookings.userId))
+    .where(
+      and(
+        eq(bookings.kind, kind),
+        sql`${bookings.status} not in (${sql.join(CLOSED.map((c) => sql`${c}`), sql`, `)})`,
+        lt(bookings.startsAt, to),
+        gt(bookings.endsAt, from),
+      ),
+    )
+    .orderBy(asc(bookings.startsAt), asc(bookings.createdAt));
+  const lines = kind === "equipment" ? await linesFor(db, rows.map((r) => r.id)) : new Map<string, never[]>();
+  return rows.map((r) => ({
+    id: r.id,
+    kind: r.kind,
+    status: r.status,
+    startsAt: r.startsAt.toISOString(),
+    endsAt: r.endsAt.toISOString(),
+    lines: lines.get(r.id) ?? [],
+    paid: r.paidAt !== null,
+    createdAt: r.createdAt.toISOString(),
+    residentName: r.residentName,
+    purpose: r.purpose,
+    reason: r.reason,
+  }));
+}
+
+/** The court on one Manila day: every booking and block within its open hours. */
+export async function staffCourtDay(db: Database, date: string): Promise<StaffCourtDay> {
+  if (!isRealDate(date)) throw errors.validation({ fields: { date: "validation.date" } });
+  const rules = await loadRules(db);
+  return { date, bookings: await staffBookings(db, "court", manilaAt(date, rules.courtOpenHour), manilaAt(date, rules.courtCloseHour)) };
+}
+
+/** Rentals touching one Manila day, and per item what they hold against what the barangay owns. */
+export async function staffInventoryDay(db: Database, date: string): Promise<StaffInventoryDay> {
+  if (!isRealDate(date)) throw errors.validation({ fields: { date: "validation.date" } });
+  const [items, rentals] = await Promise.all([
+    db
+      .select({ code: inventoryItems.code, totalOwned: inventoryItems.totalOwned })
+      .from(inventoryItems)
+      .where(and(eq(inventoryItems.active, true), inArray(inventoryItems.code, [...EQUIPMENT_CODES])))
+      .orderBy(asc(inventoryItems.id)),
+    staffBookings(db, "equipment", manilaAt(date), manilaAt(addDays(date, 1))),
+  ]);
+  const held = (code: string, statuses: BookingStatus[]) =>
+    rentals
+      .filter((r) => statuses.includes(r.status))
+      .reduce((sum, r) => sum + (r.lines.find((l) => l.itemCode === code)?.qty ?? 0), 0);
+  return {
+    date,
+    items: items.map((i) => {
+      const reserved = held(i.code, ["pending", "approved"]);
+      const out = held(i.code, ["picked_up"]);
+      return { code: i.code as EquipmentCode, totalOwned: i.totalOwned, reserved, out, available: Math.max(0, i.totalOwned - reserved - out) };
+    }),
+    rentals,
+  };
+}
+
+/** Active rentals on any day, earliest pickup first, cursor-paginated by (startsAt, id). */
+export async function listBorrowers(db: Database, cursor: string | undefined, limit: number) {
+  const after = decodeCursor(cursor);
+  const where: SQL[] = [eq(bookings.kind, "equipment"), inArray(bookings.status, EQUIPMENT_HOLDING)];
+  if (after) {
+    const later = or(gt(bookings.startsAt, after.at), and(eq(bookings.startsAt, after.at), gt(bookings.id, after.id)));
+    if (later) where.push(later);
+  }
+  const rows = await db
+    .select({
+      ...summaryColumns,
+      userId: bookings.userId,
+      purpose: bookings.purpose,
+      reason: bookings.reason,
+      residentName: sql<string | null>`nullif(${fullName}, '')`,
+      purokName: puroks.name,
+    })
+    .from(bookings)
+    .leftJoin(profiles, eq(profiles.userId, bookings.userId))
+    .leftJoin(puroks, eq(profiles.purokId, puroks.id))
+    .where(and(...where))
+    .orderBy(asc(bookings.startsAt), asc(bookings.id))
+    .limit(limit + 1);
+  const page = paginate(rows, limit, (r) => ({ at: r.startsAt, id: r.id }));
+  const lines = await linesFor(db, page.items.map((r) => r.id));
+  return {
+    items: page.items.map(
+      (r): StaffBorrower => ({
+        id: r.id,
+        kind: r.kind,
+        status: r.status,
+        startsAt: r.startsAt.toISOString(),
+        endsAt: r.endsAt.toISOString(),
+        lines: lines.get(r.id) ?? [],
+        paid: r.paidAt !== null,
+        createdAt: r.createdAt.toISOString(),
+        residentName: r.residentName,
+        purpose: r.purpose,
+        reason: r.reason,
+        userId: r.residentName === null ? null : r.userId,
+        purokName: r.purokName,
+      }),
+    ),
+    nextCursor: page.nextCursor,
+  };
 }
