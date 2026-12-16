@@ -2,7 +2,8 @@
  * DEMO DATA ONLY. For local and dev-branch demos; never run against production.
  *   pnpm --filter @abucaynon/db seed:demo
  *
- * - Always: sample announcements, activities, 3 lost & found posts, a court block,
+ * - Always: sample announcements and activities (with Unsplash photos when
+ *   UNSPLASH_ACCESS_KEY is set), 3 lost & found posts (also with photos), a court block,
  *   5 Booked court reservations and 5 equipment rentals in December 2026.
  * - With SEED_DEMO_CLERK_ID (a Clerk user who has opened the app once, so their
  *   `users` row exists): 3 document requests, 3 reports (each in a different
@@ -44,6 +45,32 @@ const at = (daysFromNow: number, hour: number) => {
   return d;
 };
 
+type UnsplashResult = { urls: { raw: string }; links: { download_location: string }; user: { name: string } };
+
+/**
+ * A landscape Unsplash photo for a demo post: its hotlink URL (Unsplash forbids
+ * re-hosting, so it is not uploaded to ImageKit) and the photographer credit.
+ * No key or a failed call → no photo; the demo still seeds.
+ */
+async function unsplashPhoto(query: string): Promise<{ imagePath: string | null; credit: string }> {
+  const key = process.env.UNSPLASH_ACCESS_KEY;
+  if (!key) return { imagePath: null, credit: "" };
+  const headers = { Authorization: `Client-ID ${key}`, "Accept-Version": "v1" };
+  try {
+    const params = new URLSearchParams({ query, per_page: "1", orientation: "landscape", content_filter: "high" });
+    const res = await fetch(`https://api.unsplash.com/search/photos?${params}`, { headers });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const photo = ((await res.json()) as { results: UnsplashResult[] }).results[0];
+    if (!photo) return { imagePath: null, credit: "" };
+    // Choosing a photo counts as a download under the API guidelines.
+    await fetch(photo.links.download_location, { headers });
+    return { imagePath: photo.urls.raw, credit: `\n\nPhoto: ${photo.user.name} on Unsplash` };
+  } catch (error) {
+    console.warn(`Unsplash photo for "${query}" skipped:`, error);
+    return { imagePath: null, credit: "" };
+  }
+}
+
 async function clear(db: ReturnType<typeof createDb>["db"]) {
   await db.transaction(async (tx) => {
     await tx.delete(notifications).where(eq(notifications.type, "demo"));
@@ -70,30 +97,49 @@ async function main() {
       return;
     }
 
+    const [water, vaccine, hall, typhoon, cleanup, seniors, basketball] = await Promise.all([
+      unsplashPhoto("water pipe repair"),
+      unsplashPhoto("dog vaccination"),
+      unsplashPhoto("community hall philippines"),
+      unsplashPhoto("typhoon preparedness"),
+      unsplashPhoto("community clean up"),
+      unsplashPhoto("blood pressure check"),
+      unsplashPhoto("outdoor basketball court"),
+    ]);
+    const [umbrella, wallet, keys] = await Promise.all([
+      unsplashPhoto("black umbrella"),
+      unsplashPhoto("brown leather wallet"),
+      unsplashPhoto("house keys keychain"),
+    ]);
+
     await db.insert(announcements).values([
       {
         title: "Water interruption on Saturday",
-        body: `${DEMO} Leyte Metro Water will repair the main line on Saturday from 8:00 AM to 5:00 PM. Puroks 3 to 6 will have no water. Please store water ahead of time.`,
+        body: `${DEMO} Leyte Metro Water will repair the main line on Saturday from 8:00 AM to 5:00 PM. Puroks 3 to 6 will have no water. Please store water ahead of time.${water.credit}`,
+        imagePath: water.imagePath,
         category: "advisory",
         urgent: true,
         publishedAt: at(-1, 9),
       },
       {
         title: "Free anti-rabies vaccination",
-        body: `${DEMO} Bring your dogs and cats to the barangay hall on Friday, 8:00 AM to 12:00 NN. Free of charge.`,
+        body: `${DEMO} Bring your dogs and cats to the barangay hall on Friday, 8:00 AM to 12:00 NN. Free of charge.${vaccine.credit}`,
+        imagePath: vaccine.imagePath,
         category: "health",
         pinned: true,
         publishedAt: at(-2, 10),
       },
       {
         title: "Barangay hall office hours",
-        body: `${DEMO} The hall is open Monday to Friday, 8:00 AM to 12:00 NN and 1:00 PM to 5:00 PM. Bring a valid ID for verification.`,
+        body: `${DEMO} The hall is open Monday to Friday, 8:00 AM to 12:00 NN and 1:00 PM to 5:00 PM. Bring a valid ID for verification.${hall.credit}`,
+        imagePath: hall.imagePath,
         category: "general",
         publishedAt: at(-5, 8),
       },
       {
         title: "Typhoon preparedness reminder",
-        body: `${DEMO} Prepare a go-bag with water, food, medicine, a flashlight and important documents. Listen for advisories from the barangay.`,
+        body: `${DEMO} Prepare a go-bag with water, food, medicine, a flashlight and important documents. Listen for advisories from the barangay.${typhoon.credit}`,
+        imagePath: typhoon.imagePath,
         category: "emergency",
         publishedAt: at(-7, 15),
       },
@@ -102,21 +148,24 @@ async function main() {
     await db.insert(activities).values([
       {
         title: "Clean-up drive",
-        details: `${DEMO} Join the barangay-wide clean-up. Gloves and sacks are provided.`,
+        details: `${DEMO} Join the barangay-wide clean-up. Gloves and sacks are provided.${cleanup.credit}`,
+        imagePath: cleanup.imagePath,
         venue: "Purok 2 covered court",
         startsAt: at(3, 6),
         endsAt: at(3, 10),
       },
       {
         title: "Senior citizens' health check",
-        details: `${DEMO} Free blood pressure and blood sugar check for seniors. Bring your senior citizen ID.`,
+        details: `${DEMO} Free blood pressure and blood sugar check for seniors. Bring your senior citizen ID.${seniors.credit}`,
+        imagePath: seniors.imagePath,
         venue: "Barangay hall",
         startsAt: at(6, 8),
         endsAt: at(6, 12),
       },
       {
         title: "Youth basketball league opening",
-        details: `${DEMO} Opening ceremony and first games of the barangay youth league.`,
+        details: `${DEMO} Opening ceremony and first games of the barangay youth league.${basketball.credit}`,
+        imagePath: basketball.imagePath,
         venue: "Barangay basketball court",
         startsAt: at(10, 16),
         endsAt: at(10, 20),
@@ -127,7 +176,8 @@ async function main() {
       {
         type: "found",
         title: "Black umbrella",
-        description: `${DEMO} Found near the barangay hall entrance.`,
+        description: `${DEMO} Found near the barangay hall entrance.${umbrella.credit}`,
+        photoPath: umbrella.imagePath,
         category: "personal_items",
         locationText: "Barangay hall",
         happenedOn: at(-1, 12).toISOString().slice(0, 10),
@@ -135,7 +185,8 @@ async function main() {
       {
         type: "lost",
         title: "Brown wallet",
-        description: `${DEMO} Lost around the basketball court. Contains IDs.`,
+        description: `${DEMO} Lost around the basketball court. Contains IDs.${wallet.credit}`,
+        photoPath: wallet.imagePath,
         category: "wallets_ids",
         locationText: "Basketball court",
         happenedOn: at(-3, 12).toISOString().slice(0, 10),
@@ -143,7 +194,8 @@ async function main() {
       {
         type: "found",
         title: "Set of house keys",
-        description: `${DEMO} Three keys on a red keychain, found beside the Purok 5 waiting shed. Claim at the hall.`,
+        description: `${DEMO} Three keys on a red keychain, found beside the Purok 5 waiting shed. Claim at the hall.${keys.credit}`,
+        photoPath: keys.imagePath,
         category: "keys",
         locationText: "Purok 5 waiting shed",
         happenedOn: at(-2, 12).toISOString().slice(0, 10),
@@ -159,7 +211,7 @@ async function main() {
       reason: "Barangay youth league games",
       startsAt: at(5, 6),
       endsAt: at(5, 9),
-    });
+    }).onConflictDoNothing();
 
     // 5 Booked court reservations by other residents in December 2026 (no user
     // attached, so every resident sees them as "Booked"). Two take the whole day so
@@ -359,6 +411,8 @@ async function main() {
         startsAt: at(5, 17),
         endsAt: at(5, 19),
       })
+      // Days are relative to today, so they can land on a fixed December booking: skip, like those.
+      .onConflictDoNothing()
       .returning({ id: bookings.id });
     await db.insert(bookings).values({
       kind: "court",
@@ -367,7 +421,7 @@ async function main() {
       status: "pending",
       startsAt: at(12, 19),
       endsAt: at(12, 21),
-    });
+    }).onConflictDoNothing();
     const [equipment] = await db
       .insert(bookings)
       .values({

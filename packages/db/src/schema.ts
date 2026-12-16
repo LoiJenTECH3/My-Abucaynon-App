@@ -11,6 +11,7 @@ import {
   BOOKING_STATUSES,
   DOCUMENT_TYPE_CODES,
   REQUEST_PURPOSE_CODES,
+  LOST_FOUND_CATEGORIES,
   LOST_FOUND_STATUSES,
   REPORT_CATEGORY_CODES,
   REPORT_STATUSES,
@@ -32,6 +33,7 @@ import {
   timestamp,
   uniqueIndex,
   uuid,
+  type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
@@ -47,6 +49,7 @@ export const bookingStatus = pgEnum("booking_status", BOOKING_STATUSES);
 export const bookingKind = pgEnum("booking_kind", ["court", "equipment"]);
 export const lostFoundStatus = pgEnum("lost_found_status", LOST_FOUND_STATUSES);
 export const lostFoundType = pgEnum("lost_found_type", ["lost", "found"]);
+export const lostFoundCategory = pgEnum("lost_found_category", LOST_FOUND_CATEGORIES);
 export const announcementCategory = pgEnum("announcement_category", ANNOUNCEMENT_CATEGORIES);
 export const sex = pgEnum("sex", ["male", "female"]);
 export const civilStatus = pgEnum("civil_status", ["single", "married", "widowed", "separated"]);
@@ -92,16 +95,13 @@ export const users = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     clerkUserId: text("clerk_user_id").notNull().unique(),
+    /** From Clerk (synced by the webhook job). The resident's name lives only in `profiles`. */
     email: text("email"),
-    /** Name and avatar from Clerk (synced by the user.created webhook job). The resident's
-     *  official name lives in `profiles`; these are for display until the profile exists. */
-    name: text("name"),
-    imageUrl: text("image_url"),
     roleId: integer("role_id")
       .notNull()
       .references(() => roles.id),
     verifiedAt: timestamp("verified_at", { withTimezone: true }),
-    verifiedBy: uuid("verified_by"),
+    verifiedBy: uuid("verified_by").references((): AnyPgColumn => users.id),
     flaggedAt: timestamp("flagged_at", { withTimezone: true }),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     locale: locale("locale"),
@@ -174,9 +174,8 @@ export const settings = pgTable("settings", {
 
 export const documentTypes = pgTable("document_types", {
   id: serial("id").primaryKey(),
+  /** Display names come from the app's i18n (`documents.<code>`), not the database. */
   code: text("code", { enum: DOCUMENT_TYPE_CODES }).notNull().unique(),
-  nameEn: text("name_en").notNull(),
-  nameFil: text("name_fil").notNull(),
   requiredFields: jsonb("required_fields").notNull().default(sql`'[]'::jsonb`),
   active: boolean("active").notNull().default(true),
 });
@@ -229,6 +228,24 @@ export const requestStatusHistory = pgTable("request_status_history", {
   reason: text("reason"),
   createdAt: createdAt(),
 });
+
+/** Up to 2 optional photos of supporting papers per request: PRIVATE ImageKit files (signed URLs only). */
+export const requestAttachments = pgTable(
+  "request_attachments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    requestId: uuid("request_id")
+      .notNull()
+      .references(() => documentRequests.id, { onDelete: "cascade" }),
+    /** 0 or 1: the slot in the request. */
+    position: integer("position").notNull(),
+    fileId: text("file_id").notNull().unique(),
+    filePath: text("file_path").notNull(),
+    sizeBytes: integer("size_bytes"),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("request_attachments_slot_uq").on(t.requestId, t.position)],
+);
 
 // ── Reports (Sprint 6–7 add photos, assignments, comments) ───────────
 
@@ -379,7 +396,7 @@ export const lostFoundItems = pgTable(
     type: lostFoundType("type").notNull(),
     title: text("title").notNull(),
     description: text("description").notNull(),
-    category: text("category").notNull(),
+    category: lostFoundCategory("category").notNull(),
     locationText: text("location_text").notNull(),
     happenedOn: date("happened_on").notNull(),
     status: lostFoundStatus("status").notNull().default("open"),
@@ -408,11 +425,19 @@ export const announcements = pgTable(
     pinned: boolean("pinned").notNull().default(false),
     urgent: boolean("urgent").notNull().default(false),
     imagePath: text("image_path"),
+    /** ImageKit file id, so the image can be replaced or deleted later. */
+    imageFileId: text("image_file_id"),
     authorId: uuid("author_id").references(() => users.id),
+    /** Set when the urgent push went out to every device (at most once per announcement). */
+    broadcastAt: timestamp("broadcast_at", { withTimezone: true }),
     publishedAt: timestamp("published_at", { withTimezone: true }).notNull().defaultNow(),
+    idempotencyKey: text("idempotency_key"),
     createdAt: createdAt(),
   },
-  (t) => [index("announcements_published_idx").on(t.publishedAt)],
+  (t) => [
+    index("announcements_published_idx").on(t.publishedAt),
+    uniqueIndex("announcements_author_idempotency_uq").on(t.authorId, t.idempotencyKey),
+  ],
 );
 
 export const activities = pgTable(
@@ -446,6 +471,32 @@ export const activityReminders = pgTable(
 
 // ── Notifications (inbox + push outbox) ────────────────────────────
 
+/** Expo push tokens. A token belongs to whoever registered it last (shared phones). */
+export const deviceTokens = pgTable(
+  "device_tokens",
+  {
+    token: text("token").primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    platform: text("platform", { enum: ["ios", "android"] }).notNull(),
+    createdAt: createdAt(),
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("device_tokens_user_idx").on(t.userId)],
+);
+
+/** Expo push tickets waiting for their receipt check (receipts expire after 24h). */
+export const pushTickets = pgTable(
+  "push_tickets",
+  {
+    id: text("id").primaryKey(),
+    token: text("token").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("push_tickets_created_idx").on(t.createdAt)],
+);
+
 export const notifications = pgTable(
   "notifications",
   {
@@ -461,6 +512,7 @@ export const notifications = pgTable(
     params: jsonb("params").$type<Record<string, string>>().notNull().default(sql`'{}'::jsonb`),
     url: text("url"),
     readAt: timestamp("read_at", { withTimezone: true }),
+    /** Push outbox: null = waiting for the dispatcher, then "sending" → "sent" / "no_device" / "failed". */
     pushStatus: text("push_status"),
     receiptId: text("receipt_id"),
     createdAt: createdAt(),
@@ -470,5 +522,8 @@ export const notifications = pgTable(
     index("notifications_unread_idx")
       .on(t.userId)
       .where(sql`read_at IS NULL`),
+    index("notifications_push_pending_idx")
+      .on(t.createdAt)
+      .where(sql`push_status IS NULL`),
   ],
 );
