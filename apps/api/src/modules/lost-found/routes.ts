@@ -3,7 +3,7 @@ import { lostFoundCreateSchema, pageQuerySchema, photoRegisterSchema } from "@ab
 import { Router } from "express";
 import { z } from "zod";
 
-import { errors } from "../../lib/errors";
+import { idempotencyKey } from "../../lib/idempotency";
 import type { PhotoStorage } from "../../lib/storage";
 import { parse } from "../../lib/validate";
 import { currentUser, requirePermission } from "../../middleware/auth";
@@ -15,8 +15,6 @@ const querySchema = z.object({
 });
 /** Route param as a plain string (middleware before the handler widens Express's param type). */
 const idParam = (value: unknown) => (typeof value === "string" ? value : "");
-const idempotencyKeySchema = z.string().trim().min(8).max(100);
-
 /**
  * Lost & Found (SPEC §3C). Anyone signed in can browse Open posts; posting is
  * open 24/7 for verified residents (`lostfound.post`). Responses never include
@@ -38,11 +36,10 @@ export function lostFoundRoutes(db: Database, storage: PhotoStorage) {
   });
 
   router.post("/", requirePermission("lostfound.post"), async (req, res) => {
-    const key = idempotencyKeySchema.safeParse(req.header("idempotency-key"));
-    if (!key.success) throw errors.validation({ fields: { "Idempotency-Key": "validation.required" } });
+    const key = idempotencyKey(req);
     const input = parse(lostFoundCreateSchema, req.body);
     const user = currentUser(req);
-    const result = await service.createPost(db, user, input, key.data);
+    const result = await service.createPost(db, user, input, key);
     res.status(result.created ? 201 : 200).json(await service.getPost(db, storage, user.id, result.id));
   });
 

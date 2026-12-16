@@ -1,14 +1,12 @@
 import type { Database } from "@abucaynon/db";
-import { pageQuerySchema, requestCreateSchema } from "@abucaynon/shared";
+import { pageQuerySchema, photoRegisterSchema, requestCreateSchema } from "@abucaynon/shared";
 import { Router } from "express";
-import { z } from "zod";
 
-import { errors } from "../../lib/errors";
+import { idempotencyKey } from "../../lib/idempotency";
+import type { PhotoStorage } from "../../lib/storage";
 import { parse } from "../../lib/validate";
 import { currentUser, requirePermission } from "../../middleware/auth";
 import * as service from "./service";
-
-const idempotencyKeySchema = z.string().trim().min(8).max(100);
 
 /** The document catalog (anyone signed in can see what they could request). */
 export function documentTypeRoutes(db: Database) {
@@ -24,17 +22,16 @@ export function documentTypeRoutes(db: Database) {
  * `requests.create`, which unverified residents lack (→ "Visit the hall"),
  * and only ever touches the caller's own requests.
  */
-export function requestRoutes(db: Database) {
+export function requestRoutes(db: Database, storage: PhotoStorage) {
   const router = Router();
   router.use(requirePermission("requests.create"));
 
   router.post("/", async (req, res) => {
-    const key = idempotencyKeySchema.safeParse(req.header("idempotency-key"));
-    if (!key.success) throw errors.validation({ fields: { "Idempotency-Key": "validation.required" } });
+    const key = idempotencyKey(req);
     const input = parse(requestCreateSchema, req.body);
     const user = currentUser(req);
-    const result = await service.createRequest(db, user, input, key.data);
-    res.status(result.created ? 201 : 200).json(await service.getMyRequest(db, user.id, result.id));
+    const result = await service.createRequest(db, user, input, key);
+    res.status(result.created ? 201 : 200).json(await service.getMyRequest(db, storage, user.id, result.id));
   });
 
   router.get("/", async (req, res) => {
@@ -42,8 +39,26 @@ export function requestRoutes(db: Database) {
     res.json(await service.listMyRequests(db, currentUser(req).id, cursor, limit));
   });
 
+  router.post("/:id/resubmit", async (req, res) => {
+    const input = parse(requestCreateSchema, req.body);
+    const userId = currentUser(req).id;
+    await service.resubmitRequest(db, userId, req.params.id, input);
+    res.json(await service.getMyRequest(db, storage, userId, req.params.id));
+  });
+
+  router.post("/:id/attachments/upload-auth", async (req, res) => {
+    res.json(await service.attachmentUploadAuth(db, storage, currentUser(req).id, req.params.id));
+  });
+
+  router.post("/:id/attachments", async (req, res) => {
+    const input = parse(photoRegisterSchema, req.body);
+    const userId = currentUser(req).id;
+    await service.registerAttachment(db, storage, userId, req.params.id, input);
+    res.status(201).json(await service.getMyRequest(db, storage, userId, req.params.id));
+  });
+
   router.get("/:id", async (req, res) => {
-    res.json(await service.getMyRequest(db, currentUser(req).id, req.params.id));
+    res.json(await service.getMyRequest(db, storage, currentUser(req).id, req.params.id));
   });
 
   return router;

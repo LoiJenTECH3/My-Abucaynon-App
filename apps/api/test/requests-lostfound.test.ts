@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { createDb, documentRequests, lostFoundItems, profiles, users } from "@abucaynon/db";
+import { auditLogs, createDb, documentRequests, lostFoundItems, profiles, users } from "@abucaynon/db";
 import {
   PRIVACY_POLICY_VERSION,
   apiErrorSchema,
@@ -63,6 +63,8 @@ describe.skipIf(!url)("document requests + lost & found posting (24/7)", () => {
     if (created.length) {
       const ids = (await db.select({ id: users.id }).from(users).where(inArray(users.clerkUserId, created))).map((u) => u.id);
       if (ids.length) {
+        // A resubmit is audited with the resident as actor.
+        await db.delete(auditLogs).where(inArray(auditLogs.actorId, ids));
         await db.delete(documentRequests).where(inArray(documentRequests.userId, ids));
         await db.delete(lostFoundItems).where(inArray(lostFoundItems.userId, ids));
       }
@@ -188,6 +190,33 @@ describe.skipIf(!url)("document requests + lost & found posting (24/7)", () => {
       expect(errorOf(old.body).message_key).toBe("errors.civilStatusRequired");
     });
 
+    it("Needs Info: only then can the owner fix the details and resubmit (→ Under Review)", async () => {
+      const me = await resident();
+      const body = { documentCode: "certificate_of_residency", purposeCode: "school", fields: { years_of_residency: 2 } };
+      const id = requestDetailSchema.parse((await as(me).post("/v1/requests", body, randomUUID()).expect(201)).body).id;
+      const fixed = { ...body, purposeCode: "other", purposeOther: "Scholarship", fields: { years_of_residency: "12" } };
+
+      // Not in Needs Info yet.
+      const early = await as(me).post(`/v1/requests/${id}/resubmit`, fixed).expect(409);
+      expect(errorOf(early.body).message_key).toBe("errors.requestNotNeedsInfo");
+
+      // Staff asked for more info (the staff queue comes in Sprint 5).
+      await db.update(documentRequests).set({ status: "needs_info" }).where(eq(documentRequests.id, id));
+      await as(await resident()).post(`/v1/requests/${id}/resubmit`, fixed).expect(404);
+      await as(me).post(`/v1/requests/${id}/resubmit`, { ...fixed, documentCode: "barangay_clearance" }).expect(400);
+      const bad = await as(me).post(`/v1/requests/${id}/resubmit`, { ...fixed, fields: { years_of_residency: 500 } }).expect(400);
+      expect(JSON.stringify(errorOf(bad.body).details)).toContain("fields.years_of_residency");
+
+      const res = requestDetailSchema.parse((await as(me).post(`/v1/requests/${id}/resubmit`, fixed).expect(200)).body);
+      expect(res.status).toBe("under_review");
+      expect(res.fields).toEqual({ years_of_residency: 12 });
+      expect(res.purposeOther).toBe("Scholarship");
+      expect(res.history.map((h) => h.status)).toEqual(["submitted", "under_review"]);
+
+      // A second tap finds it already back in review.
+      await as(me).post(`/v1/requests/${id}/resubmit`, fixed).expect(409);
+    });
+
     it("another resident's request is not found", async () => {
       const owner = await resident();
       const res = await as(owner)
@@ -231,6 +260,15 @@ describe.skipIf(!url)("document requests + lost & found posting (24/7)", () => {
 
       const seen = lostFoundDetailSchema.parse((await as(await resident()).get(`/v1/lost-found/${detail.id}`).expect(200)).body);
       expect(seen.isMine).toBe(false);
+    });
+
+    it("a demo post's Unsplash photo is hotlinked, not signed", async () => {
+      const me = await resident();
+      const { id } = lostFoundDetailSchema.parse((await as(me).post("/v1/lost-found", post(), randomUUID()).expect(201)).body);
+      await db.update(lostFoundItems).set({ photoPath: "https://images.unsplash.com/photo-1?ixid=x" }).where(eq(lostFoundItems.id, id));
+      const res = lostFoundDetailSchema.parse((await as(me).get(`/v1/lost-found/${id}`).expect(200)).body);
+      expect(res.photoUrl).toMatch(/^https:\/\/images\.unsplash\.com\/photo-1\?ixid=x&w=\d+/);
+      expect(res.thumbUrl).not.toContain("signed=1");
     });
 
     it("rejects future, too-old and impossible dates", async () => {

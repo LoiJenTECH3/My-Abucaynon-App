@@ -13,6 +13,7 @@ import { errorHandler, notFoundHandler } from "./middleware/error";
 import { activityRoutes } from "./modules/activities/routes";
 import { announcementRoutes } from "./modules/announcements/routes";
 import { bookingRoutes } from "./modules/bookings/routes";
+import { deviceRoutes } from "./modules/devices/routes";
 import { lostFoundRoutes } from "./modules/lost-found/routes";
 import { meRoutes } from "./modules/me/routes";
 import { documentTypeRoutes, requestRoutes } from "./modules/requests/routes";
@@ -78,11 +79,12 @@ export function createApp({
   v1.use("/announcements", announcementRoutes(db));
   v1.use("/activities", activityRoutes(db));
   v1.use("/notifications", notificationRoutes(db));
+  v1.use("/devices", deviceRoutes(db));
   v1.use("/lost-found", lostFoundRoutes(db, storage));
   v1.use("/document-types", documentTypeRoutes(db));
-  v1.use("/requests", requestRoutes(db));
+  v1.use("/requests", requestRoutes(db, storage));
   v1.use("/bookings", bookingRoutes(db));
-  v1.use("/staff", staffRoutes(db));
+  v1.use("/staff", staffRoutes(db, storage));
   v1.use("/reports", reportRoutes(db, storage));
   app.use("/v1", v1);
 

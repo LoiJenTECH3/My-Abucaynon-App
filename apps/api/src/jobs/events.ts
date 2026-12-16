@@ -4,8 +4,6 @@ import { z } from "zod";
 const clerkUserData = z.object({
   clerkUserId: z.string().min(1),
   email: z.string().nullable(),
-  name: z.string().nullable(),
-  imageUrl: z.string().nullable(),
 });
 
 /** Sent by the Clerk webhook when someone signs up; consumed by `syncClerkUser`. */
@@ -28,3 +26,11 @@ export const perClerkUser = {
   limit: 1,
   scope: "env",
 } as const;
+
+/** Sent after a transaction adds inbox rows; the dispatcher pushes them (a 1-minute cron backs it up). */
+export const notificationsCreated = eventType("notifications/created");
+
+/** Sent when an urgent announcement is published; consumed by `broadcastUrgentAnnouncement`. */
+export const announcementUrgent = eventType("announcements/urgent", {
+  schema: z.object({ announcementId: z.uuid() }),
+});

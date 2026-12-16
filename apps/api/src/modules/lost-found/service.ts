@@ -1,7 +1,6 @@
 import { lostFoundItems, users, type Database } from "@abucaynon/db";
 import {
   LOST_FOUND_RULES,
-  REPORT_RULES,
   TIMEZONE,
   type LostFoundCreateData,
   type LostFoundDetail,
@@ -11,7 +10,8 @@ import { and, desc, eq, ilike, lt, or, sql, type SQL } from "drizzle-orm";
 
 import { decodeCursor, paginate } from "../../lib/cursor";
 import { errors } from "../../lib/errors";
-import { storageUnavailable, type PhotoStorage } from "../../lib/storage";
+import { isUnsplash, publicImageUrl } from "../../lib/images";
+import { checkPrivatePhoto, storageUnavailable, type PhotoStorage } from "../../lib/storage";
 import type { CurrentUser } from "../../types";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -43,6 +43,12 @@ type PublicRow = {
   createdAt: Date;
 };
 
+/** A resident's photo is private (signed URL); seeded demo photos are public Unsplash hotlinks. */
+function photoUrl(storage: PhotoStorage, path: string | null, width: number): string | null {
+  if (isUnsplash(path)) return publicImageUrl(path, width);
+  return path && storage.configured ? storage.signedUrl(path, width) : null;
+}
+
 function toItem(storage: PhotoStorage, r: PublicRow): LostFoundItem {
   return {
     id: r.id,
@@ -52,7 +58,7 @@ function toItem(storage: PhotoStorage, r: PublicRow): LostFoundItem {
     category: r.category,
     locationText: r.locationText,
     happenedOn: r.happenedOn,
-    thumbUrl: r.photoPath && storage.configured ? storage.signedUrl(r.photoPath, THUMB_WIDTH) : null,
+    thumbUrl: photoUrl(storage, r.photoPath, THUMB_WIDTH),
     createdAt: r.createdAt.toISOString(),
   };
 }
@@ -175,7 +181,7 @@ export async function getPost(db: Database, storage: PhotoStorage, userId: strin
   return {
     ...toItem(storage, row),
     status: row.status,
-    photoUrl: row.photoPath && storage.configured ? storage.signedUrl(row.photoPath, FULL_WIDTH) : null,
+    photoUrl: photoUrl(storage, row.photoPath, FULL_WIDTH),
     isMine,
     canAddPhoto: isMine && row.status === "open" && row.photoFileId === null,
     archivesAt:
@@ -210,20 +216,7 @@ export async function registerPhoto(
   const row = await ownOpenPostWithoutPhoto(db, userId, postId);
   if (row.photoFileId === fileId) return;
   if (row.photoFileId) throw errors.conflict("errors.lostFoundPhotoFull");
-  if (!storage.configured) throw storageUnavailable();
-
-  const file = await storage.getFile(fileId);
-  if (!file) throw errors.validation({ fields: { fileId: "errors.photoInvalid" } });
-  const problems =
-    !file.isPrivateFile ||
-    !file.filePath.startsWith(`${photoFolder(row.id)}/`) ||
-    !file.mime ||
-    !(REPORT_RULES.photoMimeTypes as readonly string[]).includes(file.mime) ||
-    file.size > REPORT_RULES.photoMaxBytes;
-  if (problems) {
-    await storage.deleteFile(file.fileId);
-    throw errors.validation({ fields: { fileId: "errors.photoInvalid" } });
-  }
+  const file = await checkPrivatePhoto(storage, fileId, photoFolder(row.id));
 
   // Only the first photo wins if two uploads race.
   const updated = await db

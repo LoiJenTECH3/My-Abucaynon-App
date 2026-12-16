@@ -12,7 +12,7 @@ import { requirePermission } from "../../middleware/auth";
 
 type Row = typeof announcements.$inferSelect;
 
-const toDto = (a: Row): Announcement => ({
+export const toAnnouncementDto = (a: Row): Announcement => ({
   id: a.id,
   title: a.title,
   body: a.body,
@@ -52,14 +52,14 @@ export function announcementRoutes(db: Database) {
       .orderBy(desc(announcements.publishedAt), desc(announcements.id))
       .limit(limit + 1);
     const page = paginate(rows, limit, (r) => ({ at: r.publishedAt, id: r.id }));
-    res.json({ items: page.items.map(toDto), nextCursor: page.nextCursor });
+    res.json({ items: page.items.map(toAnnouncementDto), nextCursor: page.nextCursor });
   });
 
   router.get("/:id", async (req, res) => {
     const id = parse(z.uuid(), req.params.id);
     const [row] = await db.select().from(announcements).where(eq(announcements.id, id));
     if (!row) throw errors.notFound();
-    res.json(toDto(row));
+    res.json(toAnnouncementDto(row));
   });
 
   return router;

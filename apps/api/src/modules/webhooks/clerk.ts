@@ -35,8 +35,6 @@ export function clerkWebhookRoutes({ signingSecret }: { signingSecret?: string }
       const data = {
         clerkUserId: u.id,
         email: primary?.email_address ?? null,
-        name: [u.first_name, u.last_name].filter(Boolean).join(" ") || null,
-        imageUrl: u.image_url || null,
       };
       await inngest.send(
         evt.type === "user.created" ? clerkUserCreated.create(data, dedupe) : clerkUserUpdated.create(data, dedupe),

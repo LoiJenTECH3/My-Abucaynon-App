@@ -1,15 +1,12 @@
 import type { Database } from "@abucaynon/db";
 import { pageQuerySchema, photoRegisterSchema, reportCreateSchema } from "@abucaynon/shared";
 import { Router } from "express";
-import { z } from "zod";
 
-import { errors } from "../../lib/errors";
+import { idempotencyKey } from "../../lib/idempotency";
 import type { PhotoStorage } from "../../lib/storage";
 import { parse } from "../../lib/validate";
 import { currentUser, requirePermission } from "../../middleware/auth";
 import * as service from "./service";
-
-const idempotencyKeySchema = z.string().trim().min(8).max(100);
 
 /**
  * Resident reports (SPEC §3B). Every route needs `reports.create`, which an
@@ -21,10 +18,9 @@ export function reportRoutes(db: Database, storage: PhotoStorage) {
   router.use(requirePermission("reports.create"));
 
   router.post("/", async (req, res) => {
-    const key = idempotencyKeySchema.safeParse(req.header("idempotency-key"));
-    if (!key.success) throw errors.validation({ fields: { "Idempotency-Key": "validation.required" } });
+    const key = idempotencyKey(req);
     const input = parse(reportCreateSchema, req.body);
-    const result = await service.createReport(db, currentUser(req), input, key.data);
+    const result = await service.createReport(db, currentUser(req), input, key);
     res.status(result.created ? 201 : 200).json(await service.getMyReport(db, storage, currentUser(req).id, result.id));
   });
 

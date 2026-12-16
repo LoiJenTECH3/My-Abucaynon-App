@@ -82,8 +82,6 @@ describe("POST /api/webhooks/clerk", () => {
       data: {
         clerkUserId: "user_123",
         email: "juan@example.test",
-        name: "Juan Dela Cruz",
-        imageUrl: "https://img.clerk.com/test.png",
       },
     });
   });
@@ -95,7 +93,7 @@ describe("POST /api/webhooks/clerk", () => {
     expect(send.mock.calls[0]?.[0]).toMatchObject({
       name: "clerk/user.updated",
       id: "msg_upd",
-      data: { clerkUserId: "user_456", email: "juan@example.test", name: "Juan Dela Cruz" },
+      data: { clerkUserId: "user_456", email: "juan@example.test" },
     });
   });
 
@@ -130,18 +128,18 @@ describe.skipIf(!url)("sync-clerk-user job: upsertClerkUser", () => {
   it("inserts an unverified Resident, and a retry updates instead of duplicating", async () => {
     const clerkUserId = `test_${randomUUID()}`;
     created.push(clerkUserId);
-    const data = { clerkUserId, email: "juan@example.test", name: "Juan", imageUrl: null };
+    const data = { clerkUserId, email: "juan@example.test" };
 
     const first = await upsertClerkUser(db, data);
-    const again = await upsertClerkUser(db, { ...data, name: "Juan Dela Cruz" });
+    const again = await upsertClerkUser(db, { ...data, email: "juan.dc@example.test" });
     expect(again.userId).toBe(first.userId);
 
     const rows = await db
-      .select({ name: users.name, verifiedAt: users.verifiedAt, role: roles.key })
+      .select({ email: users.email, verifiedAt: users.verifiedAt, role: roles.key })
       .from(users)
       .innerJoin(roles, eq(users.roleId, roles.id))
       .where(eq(users.clerkUserId, clerkUserId));
-    expect(rows).toEqual([{ name: "Juan Dela Cruz", verifiedAt: null, role: "resident" }]);
+    expect(rows).toEqual([{ email: "juan.dc@example.test", verifiedAt: null, role: "resident" }]);
   });
 });
 
@@ -161,7 +159,7 @@ describe.skipIf(!url)("delete-clerk-user job: scrubClerkUser", () => {
   it("erases personal data, keeps the pseudonymous row, audits once, and is idempotent", async () => {
     const clerkUserId = `test_${randomUUID()}`;
     created.push(clerkUserId);
-    const { userId } = await upsertClerkUser(db, { clerkUserId, email: "juan@example.test", name: "Juan", imageUrl: "https://img.clerk.com/x.png" });
+    const { userId } = await upsertClerkUser(db, { clerkUserId, email: "juan@example.test" });
     await db.insert(profiles).values({
       userId: userId!,
       firstName: "Juan",
@@ -178,7 +176,7 @@ describe.skipIf(!url)("delete-clerk-user job: scrubClerkUser", () => {
     expect(await scrubClerkUser(db, clerkUserId)).toEqual({ userId, status: "already_deleted" });
 
     const [row] = await db.select().from(users).where(eq(users.id, userId!));
-    expect(row).toMatchObject({ email: null, name: null, imageUrl: null, locale: null });
+    expect(row).toMatchObject({ email: null, locale: null });
     expect(row?.deletedAt).toBeInstanceOf(Date);
     expect(await db.select().from(profiles).where(eq(profiles.userId, userId!))).toEqual([]);
     expect(await db.select().from(notifications).where(eq(notifications.userId, userId!))).toEqual([]);
@@ -186,10 +184,10 @@ describe.skipIf(!url)("delete-clerk-user job: scrubClerkUser", () => {
     expect(audits).toHaveLength(1);
     expect(audits[0]).toMatchObject({ actorId: null, before: null, after: null });
 
-    // A late user.updated delivery must not bring the name or email back.
-    expect(await upsertClerkUser(db, { clerkUserId, email: "back@example.test", name: "Back", imageUrl: null })).toEqual({ userId: null });
-    const [after] = await db.select({ email: users.email, name: users.name }).from(users).where(eq(users.id, userId!));
-    expect(after).toEqual({ email: null, name: null });
+    // A late user.updated delivery must not bring the email back.
+    expect(await upsertClerkUser(db, { clerkUserId, email: "back@example.test" })).toEqual({ userId: null });
+    const [after] = await db.select({ email: users.email }).from(users).where(eq(users.id, userId!));
+    expect(after).toEqual({ email: null });
   });
 
   it("writes a tombstone when Clerk deletes a user we never stored, so a late user.created is ignored", async () => {
@@ -197,7 +195,7 @@ describe.skipIf(!url)("delete-clerk-user job: scrubClerkUser", () => {
     created.push(clerkUserId);
     const result = await scrubClerkUser(db, clerkUserId);
     expect(result.status).toBe("tombstone");
-    expect(await upsertClerkUser(db, { clerkUserId, email: "late@example.test", name: "Late", imageUrl: null })).toEqual({ userId: null });
+    expect(await upsertClerkUser(db, { clerkUserId, email: "late@example.test" })).toEqual({ userId: null });
     const [row] = await db.select({ email: users.email, deletedAt: users.deletedAt }).from(users).where(eq(users.clerkUserId, clerkUserId));
     expect(row?.email).toBeNull();
     expect(row?.deletedAt).toBeInstanceOf(Date);

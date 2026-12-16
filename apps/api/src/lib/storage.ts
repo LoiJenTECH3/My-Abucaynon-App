@@ -1,7 +1,8 @@
 import ImageKit from "@imagekit/nodejs";
 
-import { AppError } from "./errors";
-import { ERROR_CODES } from "@abucaynon/shared";
+import { ERROR_CODES, REPORT_RULES } from "@abucaynon/shared";
+
+import { AppError, errors } from "./errors";
 
 /** What the API needs from file storage. Production uses ImageKit; tests pass a fake. */
 export type PhotoStorage = {
@@ -44,6 +45,28 @@ const notConfigured: PhotoStorage = {
     throw storageUnavailable();
   },
 };
+
+/**
+ * A photo the app uploaded straight to ImageKit, checked with ImageKit itself
+ * (never trusted from the app): private, inside `folder`, an allowed image
+ * type, not too big. A file that fails is deleted and refused.
+ */
+export async function checkPrivatePhoto(storage: PhotoStorage, fileId: string, folder: string): Promise<StoredFile> {
+  if (!storage.configured) throw storageUnavailable();
+  const file = await storage.getFile(fileId);
+  if (!file) throw errors.validation({ fields: { fileId: "errors.photoInvalid" } });
+  const bad =
+    !file.isPrivateFile ||
+    !file.filePath.startsWith(`${folder}/`) ||
+    !file.mime ||
+    !(REPORT_RULES.photoMimeTypes as readonly string[]).includes(file.mime) ||
+    file.size > REPORT_RULES.photoMaxBytes;
+  if (bad) {
+    await storage.deleteFile(file.fileId);
+    throw errors.validation({ fields: { fileId: "errors.photoInvalid" } });
+  }
+  return file;
+}
 
 /** ImageKit from IMAGEKIT_* env vars, or a stub that answers 503 until they are set. */
 export function createImageKitStorage(env: {

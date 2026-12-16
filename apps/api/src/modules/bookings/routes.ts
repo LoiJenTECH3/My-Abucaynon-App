@@ -7,21 +7,12 @@ import {
   equipmentAvailabilityQuerySchema,
   equipmentBookingCreateSchema,
 } from "@abucaynon/shared";
-import { Router, type Request } from "express";
-import { z } from "zod";
+import { Router } from "express";
 
-import { errors } from "../../lib/errors";
+import { idempotencyKey } from "../../lib/idempotency";
 import { parse } from "../../lib/validate";
 import { currentUser, requirePermission } from "../../middleware/auth";
 import * as service from "./service";
-
-const idempotencyKeySchema = z.string().trim().min(8).max(100);
-
-function idempotencyKey(req: Request): string {
-  const key = idempotencyKeySchema.safeParse(req.header("idempotency-key"));
-  if (!key.success) throw errors.validation({ fields: { "Idempotency-Key": "validation.required" } });
-  return key.data;
-}
 
 /** Express widens params after middleware; ids are always single strings here. */
 function idParam(value: string | string[] | undefined): string {

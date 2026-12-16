@@ -71,8 +71,6 @@ describe("POST /api/webhooks/clerk", () => {
       data: {
         clerkUserId: "user_test123",
         email: "juan@example.test",
-        name: "Juan Dela Cruz",
-        imageUrl: "https://img.clerk.com/avatar.png",
       },
     });
   });
@@ -94,19 +92,15 @@ describe.skipIf(!testDatabaseUrl())("sync-clerk-user job: upsertClerkUser", () =
     const first = await upsertClerkUser(ctx.db, {
       clerkUserId,
       email: "first@example.test",
-      name: "Juan Dela Cruz",
-      imageUrl: null,
     });
     const again = await upsertClerkUser(ctx.db, {
       clerkUserId,
       email: "juan@example.test",
-      name: "Juan Dela Cruz",
-      imageUrl: "https://img.clerk.com/a.png",
     });
     expect(again.userId).toBe(first.userId);
 
     const [row] = await ctx.db.select().from(users).where(eq(users.clerkUserId, clerkUserId));
-    expect(row).toMatchObject({ email: "juan@example.test", name: "Juan Dela Cruz", imageUrl: "https://img.clerk.com/a.png" });
+    expect(row).toMatchObject({ email: "juan@example.test" });
     expect(row?.verifiedAt).toBeNull();
   });
 });

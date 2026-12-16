@@ -1,4 +1,4 @@
-import { activityReminders, notifications, profiles, roles, users, type Database } from "@abucaynon/db";
+import { activityReminders, deviceTokens, notifications, profiles, roles, users, type Database } from "@abucaynon/db";
 import { eq } from "drizzle-orm";
 
 import { audit } from "../lib/audit";
@@ -9,8 +9,8 @@ export type ScrubResult = { userId: string; status: "scrubbed" | "already_delete
 
 /**
  * Account deletion (SPEC §3G, RA 10173). In one transaction:
- * - erases personal data: the profile, the inbox, reminders, and the email,
- *   name and avatar on `users`;
+ * - erases personal data: the profile, the inbox, reminders, and the email
+ *   on `users`;
  * - keeps requests, reports and bookings against the row's uuid (the pseudonymous
  *   ID), so records and analytics survive;
  * - sets `deleted_at`, which makes the API refuse the account from then on;
@@ -43,9 +43,10 @@ export async function scrubClerkUser(db: Database, clerkUserId: string): Promise
     await tx.delete(profiles).where(eq(profiles.userId, row.id));
     await tx.delete(notifications).where(eq(notifications.userId, row.id));
     await tx.delete(activityReminders).where(eq(activityReminders.userId, row.id));
+    await tx.delete(deviceTokens).where(eq(deviceTokens.userId, row.id));
     await tx
       .update(users)
-      .set({ email: null, name: null, imageUrl: null, locale: null, deletedAt: new Date() })
+      .set({ email: null, locale: null, deletedAt: new Date() })
       .where(eq(users.id, row.id));
     // Images in ImageKit owned by the user are deleted here once uploads exist (Sprint 5+).
     await audit(tx, { actorId: null, action: "user.deleted", entityType: "user", entityId: row.id });

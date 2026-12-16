@@ -7,12 +7,10 @@ import { clerkUserCreated, clerkUserUpdated, perClerkUser } from "./events";
 export type ClerkUserData = {
   clerkUserId: string;
   email: string | null;
-  name: string | null;
-  imageUrl: string | null;
 };
 
 /**
- * Inserts the Clerk user as an unverified Resident, or refreshes email/name/image
+ * Inserts the Clerk user as an unverified Resident, or refreshes the email
  * if the row already exists (the API also creates it lazily on the first call, and
  * Inngest may retry). Role and verified status are never taken from Clerk.
  * A deleted user is left alone, so a late `created`/`updated` delivery can't bring
@@ -27,7 +25,7 @@ export async function upsertClerkUser(db: Database, data: ClerkUserData): Promis
     .values({ ...data, roleId: resident.id })
     .onConflictDoUpdate({
       target: users.clerkUserId,
-      set: { email: data.email, name: data.name, imageUrl: data.imageUrl },
+      set: { email: data.email },
       setWhere: isNull(users.deletedAt),
     })
     .returning({ id: users.id });

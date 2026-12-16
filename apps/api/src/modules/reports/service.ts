@@ -18,7 +18,7 @@ import { and, asc, count, desc, eq, gte, lt, or, sql, type SQL } from "drizzle-o
 
 import { decodeCursor, paginate } from "../../lib/cursor";
 import { AppError, errors } from "../../lib/errors";
-import { storageUnavailable, type PhotoStorage } from "../../lib/storage";
+import { checkPrivatePhoto, storageUnavailable, type PhotoStorage } from "../../lib/storage";
 import type { CurrentUser } from "../../types";
 
 /** Start of "today" in Manila, computed by Postgres so the app clock never matters. */
@@ -239,19 +239,7 @@ export async function registerPhoto(
 
   if (!storage.configured) throw storageUnavailable();
   const { report, free } = await checkCanAddPhoto(db, userId, reportId);
-  const file = await storage.getFile(input.fileId);
-  if (!file) throw errors.validation({ fields: { fileId: "errors.photoInvalid" } });
-
-  const problems =
-    !file.isPrivateFile ||
-    !file.filePath.startsWith(`${photoFolder(report.id)}/`) ||
-    !file.mime ||
-    !(REPORT_RULES.photoMimeTypes as readonly string[]).includes(file.mime) ||
-    file.size > REPORT_RULES.photoMaxBytes;
-  if (problems) {
-    await storage.deleteFile(file.fileId);
-    throw errors.validation({ fields: { fileId: "errors.photoInvalid" } });
-  }
+  const file = await checkPrivatePhoto(storage, input.fileId, photoFolder(report.id));
 
   const position = free.includes(input.position) ? input.position : free[0];
   if (position === undefined) throw errors.conflict("errors.reportPhotosFull");
