@@ -2,6 +2,7 @@ import {
   announcementSchema,
   photoUploadAuthSchema,
   residentDetailSchema,
+  requestTurnaroundSchema,
   residentsPageSchema,
   staffRequestDetailSchema,
   staffRequestsPageSchema,
@@ -26,6 +27,7 @@ export type RequestFilters = { q: string; status: string; documentCode?: Documen
 
 export const staffKeys = {
   summary: ["staff", "summary"] as const,
+  turnaround: ["staff", "analytics", "turnaround"] as const,
   residents: ["staff", "residents"] as const,
   residentList: (f: ResidentFilters) => ["staff", "residents", "list", f] as const,
   resident: (id: string) => ["staff", "residents", "detail", id] as const,
@@ -83,6 +85,16 @@ export function useStaffSummary() {
     queryKey: staffKeys.summary,
     queryFn: ({ signal }) => api("/staff/summary", { schema: staffSummarySchema, signal }),
     enabled: Boolean(me?.isStaff),
+  });
+}
+
+/** Median request turnaround, this week against last week (analytics.view only). */
+export function useRequestTurnaround(enabled: boolean) {
+  const api = useApi();
+  return useQuery({
+    queryKey: staffKeys.turnaround,
+    queryFn: ({ signal }) => api("/staff/analytics/turnaround", { schema: requestTurnaroundSchema, signal }),
+    enabled,
   });
 }
 

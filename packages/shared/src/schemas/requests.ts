@@ -84,6 +84,8 @@ export const REQUEST_RULES = {
   maxAttachments: 2,
   /** Staff note on Needs Info / Rejected. */
   reasonMax: 300,
+  /** Goal for Submitted → Ready for Pickup, shown beside the median on the staff dashboard. */
+  turnaroundTargetHours: 24,
 } as const;
 
 /** New request form. `fields` is checked against the document type's catalog on the server. */

@@ -21,6 +21,7 @@ import {
   type RequestCreateData,
   type RequestDetail,
   type RequestSummary,
+  type RequestTurnaround,
   type RequestTransitionData,
   type StaffRequestDetail,
   type StaffRequestItem,
@@ -446,4 +447,45 @@ export async function processRequest(
   await db.transaction((tx) =>
     transition(tx, { requestId, to: input.to, actorId: actor.id, reason: input.reason ?? null, ip: actor.ip }),
   );
+}
+
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * Median hours from Submitted to the FIRST Ready for Pickup, for requests that
+ * became ready in the last 7 days and in the 7 days before. Calendar hours:
+ * nights and weekends when the hall is closed count too.
+ */
+export async function requestTurnaround(db: Database, now = new Date()): Promise<RequestTurnaround> {
+  const at = (ms: number) => sql`${new Date(now.getTime() - ms).toISOString()}::timestamptz`;
+  const ready = db
+    .select({
+      requestId: requestStatusHistory.requestId,
+      readyAt: sql<Date>`min(${requestStatusHistory.createdAt})`.as("ready_at"),
+    })
+    .from(requestStatusHistory)
+    .where(eq(requestStatusHistory.toStatus, "ready_for_pickup"))
+    .groupBy(requestStatusHistory.requestId)
+    .as("ready");
+  const hours = sql`extract(epoch from ${ready.readyAt} - ${documentRequests.createdAt})::float8 / 3600`;
+  const window = (from: SQL, to: SQL) => sql`${ready.readyAt} >= ${from} and ${ready.readyAt} < ${to}`;
+  const median = (w: SQL) => sql<number | null>`percentile_cont(0.5) within group (order by ${hours}) filter (where ${w})`.mapWith(Number);
+  const total = (w: SQL) => sql<number>`count(*) filter (where ${w})`.mapWith(Number);
+  const current = window(at(WEEK_MS), at(0));
+  const previous = window(at(2 * WEEK_MS), at(WEEK_MS));
+
+  const [row] = await db
+    .select({
+      currentMedian: median(current),
+      currentCount: total(current),
+      previousMedian: median(previous),
+      previousCount: total(previous),
+    })
+    .from(ready)
+    .innerJoin(documentRequests, eq(documentRequests.id, ready.requestId));
+
+  return {
+    current: { medianHours: row?.currentMedian ?? null, count: row?.currentCount ?? 0 },
+    previous: { medianHours: row?.previousMedian ?? null, count: row?.previousCount ?? 0 },
+  };
 }

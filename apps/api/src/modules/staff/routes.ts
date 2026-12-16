@@ -22,7 +22,7 @@ import type { PhotoStorage } from "../../lib/storage";
 import { parse } from "../../lib/validate";
 import { currentUser, requireAnyPermission, requirePermission } from "../../middleware/auth";
 import { announcementUploadAuth, createAnnouncement, updateAnnouncement } from "../announcements/manage";
-import { getForStaff, listQueue, processRequest } from "../requests/service";
+import { getForStaff, listQueue, processRequest, requestTurnaround } from "../requests/service";
 import { getResident, listResidents, verifyResident } from "./residents";
 
 /** Route ids that aren't UUIDs can't exist: answer 404 instead of a database error. */
@@ -67,6 +67,11 @@ export function staffRoutes(db: Database, storage: PhotoStorage) {
 
     const body: StaffSummary = { requestsPending, reportsUnassigned, bookingsPending, residentsToVerify };
     res.json(body);
+  });
+
+  /** Aggregates only: no resident PII. */
+  router.get("/analytics/turnaround", requirePermission("analytics.view"), async (_req, res) => {
+    res.json(await requestTurnaround(db));
   });
 
   router.get("/residents", requirePermission("residents.view"), async (req, res) => {

@@ -1,8 +1,7 @@
-import type { StaffSummary } from "@abucaynon/shared";
 import { router } from "expo-router";
-import { CalendarDays, ChevronRight, FileText, Hourglass, ShieldCheck, TriangleAlert, UserCheck, Users, type LucideIcon } from "lucide-react-native";
+import { ChevronRight, Hourglass, ShieldCheck, Users, type LucideIcon } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
-import { Text, View } from "react-native";
+import { Platform, Text, View, useWindowDimensions } from "react-native";
 
 import { Card } from "@/components/ui/Card";
 import { PressableCard } from "@/components/ui/PressableCard";
@@ -15,19 +14,8 @@ import { useRefreshOnFocus } from "@/lib/useRefreshOnFocus";
 import { colors, radii, spacing, typography } from "@/theme";
 
 import { useStaffSummary } from "../api";
-
-const QUEUES: { key: keyof StaffSummary; icon: LucideIcon; color: string; tint: string }[] = [
-  { key: "requestsPending", icon: FileText, color: "#1557B0", tint: "#E8F0FC" },
-  { key: "reportsUnassigned", icon: TriangleAlert, color: "#A15C00", tint: "#FFF4DC" },
-  { key: "bookingsPending", icon: CalendarDays, color: "#00695C", tint: "#E0F2F1" },
-  { key: "residentsToVerify", icon: UserCheck, color: "#2E7D32", tint: "#E8F5E9" },
-];
-
-/** Queues with a working screen open it when tapped. */
-const QUEUE_LINKS: Partial<Record<keyof StaffSummary, () => void>> = {
-  residentsToVerify: () => router.push({ pathname: "/residents", params: { verified: "false" } }),
-  requestsPending: () => router.push("/requests"),
-};
+import { QUEUES, QUEUE_LINKS } from "../queues";
+import { DESKTOP_WIDTH, StaffDesktopDashboard } from "./StaffDesktopDashboard";
 
 function QueueCard({
   label,
@@ -68,11 +56,17 @@ function QueueCard({
   );
 }
 
+/** Staff dashboard: the desktop layout on the hall's wide web screen, the queue list everywhere else. */
+export function StaffHomeScreen() {
+  const { width } = useWindowDimensions();
+  return Platform.OS === "web" && width >= DESKTOP_WIDTH ? <StaffDesktopDashboard /> : <StaffPhoneHome />;
+}
+
 /**
- * Staff dashboard (role-gated `(staff)` group). Shows only the queues the
+ * Phone dashboard (role-gated `(staff)` group). Shows only the queues the
  * caller's role may work on; the processing tools arrive sprint by sprint.
  */
-export function StaffHomeScreen() {
+function StaffPhoneHome() {
   const { t } = useTranslation();
   const summary = useStaffSummary();
   const canViewResidents = useCan("residents.view");

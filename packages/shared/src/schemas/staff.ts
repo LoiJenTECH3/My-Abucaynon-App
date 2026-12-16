@@ -21,6 +21,20 @@ export const staffSummarySchema = z.object({
 });
 export type StaffSummary = z.infer<typeof staffSummarySchema>;
 
+/** One 7-day window of document turnaround: Submitted → first Ready for Pickup, in hours. */
+const turnaroundWindowSchema = z.object({
+  /** null when no request became ready in the window. */
+  medianHours: z.number().nonnegative().nullable(),
+  count: z.number().int().nonnegative(),
+});
+
+/** analytics.view: the last 7 days against the 7 days before them. */
+export const requestTurnaroundSchema = z.object({
+  current: turnaroundWindowSchema,
+  previous: turnaroundWindowSchema,
+});
+export type RequestTurnaround = z.infer<typeof requestTurnaroundSchema>;
+
 // ── Residents directory and verification (Sprint 2) ─────────────────
 
 /** IDs staff may accept at the hall. Only the type and last 4 characters are recorded (audit trail). */

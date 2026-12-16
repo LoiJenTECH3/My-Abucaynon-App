@@ -1,20 +1,26 @@
+import { Image } from "expo-image";
 import { router } from "expo-router";
 import { TabList, TabSlot, TabTrigger, Tabs, type TabTriggerSlotProps } from "expo-router/ui";
 import { ArrowLeft, FileText, LayoutDashboard, Megaphone, Users, type LucideIcon } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { Pressable, Text, View, useWindowDimensions } from "react-native";
 
+import { authImages } from "@/features/auth/assets";
+import { DESKTOP_WIDTH } from "@/features/staff/screens/StaffDesktopDashboard";
 import { colors, radii, spacing, typography } from "@/theme";
-
-/** At this width (hall desktop) the tab list becomes a sidebar; below it, a bottom bar. */
-const DESKTOP = 1024;
 
 // `ref` is left out: expo-router types it as a component, not the Pressable element it really is (it still arrives in `props`).
 type TabButtonProps = Omit<TabTriggerSlotProps, "ref"> & { icon: LucideIcon; wide: boolean };
 
-/** A sidebar row on desktop, a bottom-bar tab below that. Icon + visible label, 48dp+ tall. */
+/** Sidebar text on navy: white, and navy on the yellow active row (both AA). */
+const SIDEBAR_TEXT = "#FFFFFF";
+const SIDEBAR_PRESSED = "rgba(255,255,255,0.12)";
+
+/** A sidebar row on desktop (navy, yellow when active), a bottom-bar tab below that. Icon + visible label, 48dp+ tall. */
 function TabButton({ icon: Icon, wide, isFocused, children, ...props }: TabButtonProps) {
-  const color = isFocused ? colors.primary : "#5F6B7A";
+  const color = wide ? (isFocused ? colors.navy : SIDEBAR_TEXT) : isFocused ? colors.primary : "#5F6B7A";
+  const active = wide ? colors.accent : colors["primary-surface"];
+  const pressedFill = wide ? SIDEBAR_PRESSED : colors.surface;
   return (
     <Pressable
       {...props}
@@ -30,7 +36,7 @@ function TabButton({ icon: Icon, wide, isFocused, children, ...props }: TabButto
         gap: wide ? spacing.sm : 2,
         paddingHorizontal: spacing.md,
         borderRadius: wide ? radii.md : 0,
-        backgroundColor: isFocused ? colors["primary-surface"] : pressed ? colors.surface : "transparent",
+        backgroundColor: isFocused ? active : pressed ? pressedFill : "transparent",
       })}
     >
       <Icon size={wide ? 24 : 22} color={color} />
@@ -46,7 +52,7 @@ function TabButton({ icon: Icon, wide, isFocused, children, ...props }: TabButto
  */
 export default function StaffWebLayout() {
   const { t } = useTranslation();
-  const wide = useWindowDimensions().width >= DESKTOP;
+  const wide = useWindowDimensions().width >= DESKTOP_WIDTH;
 
   const triggers = [
     { name: "staff", href: "/staff", icon: LayoutDashboard, label: t("staff.tabs.dashboard") },
@@ -67,9 +73,7 @@ export default function StaffWebLayout() {
                 width: 260,
                 gap: spacing.xs,
                 padding: spacing.md,
-                backgroundColor: colors.background,
-                borderRightWidth: 1,
-                borderRightColor: colors.border,
+                backgroundColor: colors.navy,
               }
             : {
                 flexDirection: "row",
@@ -80,9 +84,15 @@ export default function StaffWebLayout() {
         }
       >
         {wide ? (
-          <Text accessibilityRole="header" style={[typography.sectionTitle, { color: colors.navy, padding: spacing.sm }]}>
-            {t("staff.title")}
-          </Text>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm, padding: spacing.sm, marginBottom: spacing.sm }}>
+            <Image source={authImages.logoSmall} style={{ width: 48, height: 48 }} contentFit="contain" accessible={false} />
+            <View style={{ flex: 1 }}>
+              <Text accessibilityRole="header" style={[typography.sectionTitle, { color: SIDEBAR_TEXT }]}>
+                {t("staff.web.brand")}
+              </Text>
+              <Text style={[typography.caption, { color: colors.accent }]}>{t("staff.title")}</Text>
+            </View>
+          </View>
         ) : null}
         {triggers.map((tab) => (
           <TabTrigger key={tab.name} name={tab.name} asChild>
@@ -105,11 +115,11 @@ export default function StaffWebLayout() {
               gap: spacing.sm,
               paddingHorizontal: spacing.md,
               borderRadius: radii.md,
-              backgroundColor: pressed ? colors.surface : "transparent",
+              backgroundColor: pressed ? SIDEBAR_PRESSED : "transparent",
             })}
           >
-            <ArrowLeft size={22} color={colors.primary} />
-            <Text style={[typography.label, { color: colors.primary }]}>{t("staff.backToApp")}</Text>
+            <ArrowLeft size={22} color={SIDEBAR_TEXT} />
+            <Text style={[typography.label, { color: SIDEBAR_TEXT }]}>{t("staff.backToApp")}</Text>
           </Pressable>
         ) : null}
       </View>
