@@ -105,3 +105,10 @@ export const meSchema = z.object({
 export type Me = z.infer<typeof meSchema>;
 
 export const localeInputSchema = z.object({ locale: z.enum(["en", "fil"]) });
+
+/** `POST /v1/devices` and `DELETE /v1/devices`: this phone's Expo push token. */
+export const deviceTokenSchema = z.object({
+  token: z.string().trim().regex(/^Expo(nent)?PushToken\[[^\]]+\]$/, "validation.invalid"),
+  platform: z.enum(["ios", "android"]),
+});
+export type DeviceTokenInput = z.infer<typeof deviceTokenSchema>;

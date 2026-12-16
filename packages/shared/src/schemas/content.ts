@@ -143,3 +143,17 @@ export const lostFoundItemSchema = z.object({
 });
 export type LostFoundItem = z.infer<typeof lostFoundItemSchema>;
 export const lostFoundPageSchema = pageSchema(lostFoundItemSchema);
+
+/** Staff create/edit form (`POST` / `PATCH /v1/staff/announcements`). */
+export const announcementInputSchema = z.object({
+  title: z.string().trim().min(1, "validation.required").max(120, "validation.tooLong"),
+  body: z.string().trim().min(1, "validation.required").max(4000, "validation.tooLong"),
+  category: z.enum(ANNOUNCEMENT_CATEGORIES, "validation.required"),
+  pinned: z.boolean().default(false),
+  /** Urgent ones are pushed to every phone once, when first saved as urgent. */
+  urgent: z.boolean().default(false),
+  /** ImageKit file id of a newly uploaded image; null removes the image; omitted keeps it. */
+  imageFileId: z.string().min(1).max(200).nullable().optional(),
+});
+export type AnnouncementInput = z.input<typeof announcementInputSchema>;
+export type AnnouncementData = z.output<typeof announcementInputSchema>;

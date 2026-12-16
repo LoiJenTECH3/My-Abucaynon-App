@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { REQUEST_STATUSES } from "../status";
-import { isoDateTime, pageSchema } from "./common";
+import { isoDateTime, pageQuerySchema, pageSchema } from "./common";
 import { DOCUMENT_TYPE_CODES } from "./content";
 
 /*
@@ -77,7 +77,14 @@ export const documentTypeSchema = z.object({
 export type DocumentType = z.infer<typeof documentTypeSchema>;
 export const documentTypesResponseSchema = z.object({ items: z.array(documentTypeSchema) });
 
-export const REQUEST_RULES = { purposeOtherMax: 120, textFieldMax: 120 } as const;
+export const REQUEST_RULES = {
+  purposeOtherMax: 120,
+  textFieldMax: 120,
+  /** Optional photos of supporting papers (SPEC §3A), private files. */
+  maxAttachments: 2,
+  /** Staff note on Needs Info / Rejected. */
+  reasonMax: 300,
+} as const;
 
 /** New request form. `fields` is checked against the document type's catalog on the server. */
 export const requestCreateSchema = z
@@ -148,5 +155,65 @@ export const requestDetailSchema = requestSummarySchema.extend({
   fields: z.record(z.string(), z.union([z.string(), z.number()])),
   /** Status changes, oldest first. `reason` is set for Needs Info / Rejected. */
   history: z.array(z.object({ status: z.enum(REQUEST_STATUSES), at: isoDateTime, reason: z.string().nullable() })),
+  /** Signed URLs (5-minute expiry); null when file storage is off. */
+  attachments: z.array(z.object({ id: z.uuid(), position: z.number().int(), url: z.string().nullable(), thumbUrl: z.string().nullable() })),
+  canAddAttachments: z.boolean(),
 });
 export type RequestDetail = z.infer<typeof requestDetailSchema>;
+
+// ── Staff side (Sprint 5) ────────────────────────────────────────────
+
+/** Requests still waiting on the hall or the resident. */
+export const REQUEST_OPEN_STATUSES = ["submitted", "under_review", "needs_info", "ready_for_pickup"] as const;
+
+/** Preset reasons staff can pick (the picked text is saved; staff can still edit it). */
+export const REQUEST_REASON_PRESETS = {
+  needs_info: ["missing_details", "unclear_purpose", "attach_proof"],
+  rejected: ["not_resident", "not_eligible", "duplicate", "no_response"],
+} as const;
+
+export const staffRequestsQuerySchema = pageQuerySchema.extend({
+  /** "open" = every status in REQUEST_OPEN_STATUSES. */
+  status: z.enum(["open", ...REQUEST_STATUSES]).default("open"),
+  documentCode: z.enum(DOCUMENT_TYPE_CODES).optional(),
+  /** A reference number (typed or from a barcode scanner) or words of the resident's name. */
+  q: z.string().trim().max(80).optional(),
+});
+
+export const staffRequestItemSchema = requestSummarySchema.extend({ residentName: z.string(), purokName: z.string() });
+export type StaffRequestItem = z.infer<typeof staffRequestItemSchema>;
+export const staffRequestsPageSchema = pageSchema(staffRequestItemSchema);
+
+export const staffRequestDetailSchema = requestDetailSchema.extend({
+  resident: z.object({
+    id: z.uuid(),
+    name: z.string(),
+    birthdate: z.string(),
+    purokName: z.string(),
+    addressLine: z.string(),
+    verified: z.boolean(),
+  }),
+  /** What staff may do next (from REQUEST_TRANSITIONS). */
+  nextStatuses: z.array(z.enum(REQUEST_STATUSES)),
+});
+export type StaffRequestDetail = z.infer<typeof staffRequestDetailSchema>;
+
+export const requestTransitionSchema = z
+  .object({
+    to: z.enum(REQUEST_STATUSES),
+    reason: z
+      .string()
+      .trim()
+      .max(REQUEST_RULES.reasonMax, "validation.tooLong")
+      .optional()
+      .transform((v) => (v ? v : undefined)),
+    /** Release only: staff checked the resident's valid ID at the counter. */
+    idChecked: z.boolean().optional(),
+  })
+  .refine((v) => (v.to !== "needs_info" && v.to !== "rejected") || Boolean(v.reason), {
+    path: ["reason"],
+    message: "validation.required",
+  })
+  .refine((v) => v.to !== "released" || v.idChecked === true, { path: ["idChecked"], message: "validation.idCheckRequired" });
+export type RequestTransitionInput = z.input<typeof requestTransitionSchema>;
+export type RequestTransitionData = z.output<typeof requestTransitionSchema>;
