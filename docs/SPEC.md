@@ -69,7 +69,7 @@ Rules:
 - Non-Abucay residents.
 - Offline-first operation.
 - In-app identity verification and e-documents. Verification and document release happen at the hall.
-- Online payments and fees. No fee fields; a `payments` extension point is noted only.
+- Online payments and fees. No fee fields; a `payments` extension point is noted only. Exception (approved 2026-12-10): bookings are paid **in person at the hall**, and staff mark a booking paid (`paid_at`, `paid_by`, no amounts).
 - Households.
 - SMS.
 - Phone OTP. Deferred, and needs a paid Clerk plan.
@@ -94,7 +94,7 @@ Rules:
 
 ### B. Reports
 
-- **Categories:** noise, garbage, drainage/flooding, street lights, road damage, peace & order, others. Each category maps to a default **committee**.
+- **Categories:** noise, garbage, drainage/flooding, street lights, road damage, peace & order, stray animals, others. Each category maps to a default **committee**.
 - **Report fields:** description, up to 3 photos compressed on the device (about 1280px, JPEG at about 70%), purok (required), map pin and landmark (both optional), and an "Hide my name from the assigned official" toggle.
 - **Status flow:**
   - Received → Assigned → In Progress → Resolved → Closed
@@ -116,7 +116,7 @@ Rules:
 
 **Court:**
 
-- Booked in **1-hour slots, 6:00–22:00**, as one or more consecutive slots.
+- Booked in **1-hour slots, 7:00 AM – 1:00 AM (the last slot ends the next day)**, as one or more consecutive slots.
 - Stored as a `tstzrange` with a **Postgres exclusion constraint** (`btree_gist`). The constraint applies while status is in (pending, approved, in_use), so two active bookings can never overlap.
 
 **Equipment (chairs, tables, tents):**
@@ -130,19 +130,23 @@ Rules:
 
 **Holds and expiry:**
 
-- A **Pending** booking holds its slot or quantity immediately.
-- It auto-expires after **48h** if staff haven't acted (cron), which releases the hold.
+- A **Pending** booking (a *reservation*) holds its slot or quantity immediately.
+- An **unpaid** reservation auto-expires after **48h** (cron), which releases the hold. A paid one never expires.
 
-**Status flow:** Pending → Approved → In Use / Picked Up → Completed (court) or Returned (equipment).
+**Status flow:** Reservation (Pending, unpaid) → Paid at the hall (staff mark paid) → Approved, shown to residents as **Booked** → In Use / Picked Up → Completed (court) or Returned (equipment).
 
-- Rejected requires a reason.
-- Cancelled: residents can cancel up to 24h before the start.
+- Payment is a timestamp on the booking, not a status. Staff may approve only a paid booking.
+- Book Facilities lists **Reservations** (pending, rejected, cancelled, expired) and **Booked** (approved and later) separately.
+- Rejected requires a reason. Refunds for a rejected paid reservation are handled at the hall.
+- Cancelled: residents can cancel an **unpaid** reservation in the app up to 24h before the start. Paid reservations and bookings are cancelled at the hall.
 - Expired: set by the cron above.
 
 **Limits (admin-editable `settings`):**
 
 - Book 1–60 days ahead.
 - At most 2 active court bookings and 1 active equipment booking per resident.
+
+**Booking and Rental Terms (added 2026-12-10):** residents must tick "I agree" to the Booking and Rental Terms (Covered Court and equipment) before sending a reservation. Each booking stores `terms_version` = `BOOKING_TERMS_VERSION`; the API refuses any other value. The terms text is a draft until the barangay approves it; bump the version when it changes.
 
 Staff can **block dates or slots** (events, maintenance). Blocked dates are stored as rows covered by the same exclusion constraint.
 
@@ -159,7 +163,7 @@ Staff can **block dates or slots** (events, maintenance). Blocked dates are stor
 - **Notifications:** every status change writes an `notifications` inbox row and sends an Expo push. Tapping a notification deep-links to the related screen.
 - **Status freshness:** TanStack Query refetches on screen focus, app foreground, and pull-to-refresh. No websockets and no polling.
 - **Profile:**
-  - Fields: name, birthdate, sex, purok (from a list), street/house no., phone (contact only), email (from Clerk), verification status, language preference.
+  - Fields: name, birthdate, sex, civil status, purok (from a list), street/house no., phone (contact only), email (from Clerk), verification status, language preference.
 - **Consent:**
   - The RA 10173 consent screen is required before the profile is created.
   - The `consents` table records the policy version and timestamp.
@@ -177,7 +181,7 @@ Staff can **block dates or slots** (events, maintenance). Blocked dates are stor
 - **users**:
   - Columns: `id` uuid, `clerk_user_id` unique, `role_id`, `verified_at`, `verified_by`, `flagged_at`, `deleted_at`, `locale`.
   - Created by a lazy upsert on the first `/me` call. A Clerk webhook handles deletion.
-- **profiles** (1:1 with users): `first_name`, `middle_name`, `last_name`, `suffix`, `birthdate`, `sex`, `purok_id`, `address_line`, `phone`.
+- **profiles** (1:1 with users): `first_name`, `middle_name`, `last_name`, `suffix`, `birthdate`, `sex`, `civil_status`, `purok_id`, `address_line`, `phone`.
 - **puroks**: id, name.
 - **roles** (`is_system`), **permissions** (seeded from code), **role_permissions**.
 - **committees**, **committee_members** (user, committee), **report_categories** (default committee).
@@ -211,7 +215,7 @@ packages/shared  Zod schemas (Zod 4), DTO types, permission keys, status enums +
 
   | Service                           | Responsibility                                                                                                                   |
   | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-  | Clerk                             | Identity only: email code sign-in, with Google optional                                                                          |
+  | Clerk                             | Identity only: email + password sign-in (email verified by code), Google, Apple and Facebook                                    |
   | Neon Postgres                     | Source of truth, pooled connection                                                                                               |
   | Cloudflare R2                     | Photos and attachments via presigned PUT. Private bucket, signed GET for internal docs, public-read only for announcement images |
   | Upstash Redis                     | Rate limits                                                                                                                      |
@@ -242,7 +246,7 @@ packages/shared  Zod schemas (Zod 4), DTO types, permission keys, status enums +
 ## 6. Screen map
 
 ```
-(onboarding)  language → intro slides → sign-in/sign-up (email code) → consent → complete profile → pending-verification
+(onboarding)  language → intro slides → sign-in (email + password, Remember me, Forgot Password) / sign-up (name, email, mobile, password → email code) → consent → complete profile → pending-verification
 (resident) tabs: Home | Services | Notifications | Profile
   Home: 6 service tiles, pinned/urgent announcements, my active items
   services/requests: catalog → form → my requests → detail (timeline, ref no., QR)

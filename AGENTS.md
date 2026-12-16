@@ -26,7 +26,7 @@ Propose any change and let the user decide. Use exactly these packages:
 | Styling | NativeWind 4 + Tailwind 3 | Fall back to a StyleSheet token system only if the Sprint 0 spike fails. |
 | Client data | TanStack Query (server state), Zustand (UI state), React Hook Form + Zod (forms) | |
 | i18n / icons | i18next (EN + FIL); lucide-react-native for in-screen icons | Tab bar icons use SF Symbols / Material Symbols. |
-| Auth | **Clerk**: `@clerk/expo` (app), `@clerk/express` (API) | Not the old `@clerk/clerk-expo`. Sign-in is an **email code**. Phone OTP is deferred because Clerk's free plan has no SMS. |
+| Auth | **Clerk**: `@clerk/expo` (app), `@clerk/express` (API) | Not the old `@clerk/clerk-expo`. Sign-in is **email + password** (the email is confirmed with a 6-digit code at sign-up; Forgot Password uses an emailed code), plus Google, Apple and Facebook (Facebook always uses Clerk's browser SSO). The mobile number is profile data, not a login: phone OTP is deferred because Clerk's free plan has no SMS. |
 | API | Node + **Express 5**, REST under `/v1` | Zod validation, Helmet, CORS, Upstash Redis rate limits. |
 | Database | **PostgreSQL on Neon** | Use the pooled connection string for the API and the direct one for migrations. |
 | ORM | **Drizzle ORM + Drizzle Kit** | Schema, migrations and seed live in `packages/db`. |
@@ -65,8 +65,8 @@ Propose any change and let the user decide. Use exactly these packages:
 
 ## Repo layout
 
-- **Now:** a single Expo SDK 58 app at the repo root, installed with npm (`package-lock.json`). Use npm and `npx expo …`.
-- **Target** (PLAN.md Sprint 0): a pnpm + Turborepo monorepo:
+- A pnpm + Turborepo monorepo (`pnpm-lock.yaml`). Install from the repo root with pnpm; never npm or yarn.
+- Env: the API and `packages/db` read the repo-root `.env` (Neon writes `DATABASE_URL*` there). The app reads `apps/mobile/.env`, which holds only `EXPO_PUBLIC_*` values.
 
 ```
 apps/mobile      Expo app: routes in src/app/, features in src/features/<module>/
@@ -99,6 +99,7 @@ This project **always** uses native tabs. **JavaScript tabs are not allowed anyw
 - Don't style the tab bar with NativeWind; use NativeTabs props. Don't try to measure the tab bar height. On iOS 26+ the bar takes its look from the content behind it, so background props have no effect.
 - Long lists inside a tab: set `disableTransparentOnScrollEdge` if the bar looks transparent over a `FlatList`.
 - **Web (hall desktop export):** use the NativeTabs web fallback. Don't add a `_layout.web.tsx` with JS or headless tabs unless the user approves it.
+  - Approved exception (2026-12-15): `(staff)/_layout.web.tsx` uses Expo Router headless tabs (`expo-router/ui`) as a sidebar at ≥1024px and a bottom bar below. Phones still use the NativeTabs in `(staff)/_layout.tsx`; keep both tab sets identical.
 - Use badges (`NativeTabs.Trigger.Badge`) for counts such as unread notifications, kept short like "9+".
 
 Docs: https://docs.expo.dev/router/advanced/native-tabs/
@@ -134,10 +135,11 @@ Docs: https://docs.expo.dev/router/advanced/native-tabs/
   - Assignment goes by committee, and Tanod see only reports assigned to them.
 - **Lost & Found:** claims are staff-mediated and residents never see each other's PII. Posts auto-archive after 30 days and can be renewed once.
 - **Bookings:**
-  - Court in 1-hour slots from 6:00–22:00.
+  - Court in 1-hour slots from 7:00 AM to 1:00 AM (the last slot ends the next day).
   - Equipment by whole days, picked up at the hall.
-  - Pending bookings hold the slot and expire after 48h.
-  - Book 1–60 days ahead; cancel at least 24h before.
+  - Reservation → paid at the hall (staff mark `paid_at`, no amounts) → approved, shown as **Booked**. Staff approve only paid bookings.
+  - Pending bookings hold the slot; unpaid ones expire after 48h, paid ones never do.
+  - Book 1–60 days ahead. Residents cancel only unpaid reservations, at least 24h before; paid ones are cancelled at the hall.
   - At most 2 active court bookings and 1 active equipment booking per resident.
 - **Activities:** a "Remind me" toggle sends a push the day before. No RSVP.
 - **Privacy (RA 10173):** versioned consent before the profile is created. Deleting an account scrubs PII (including ImageKit files that belong to the user) and keeps records under a pseudonymous ID.
@@ -174,18 +176,20 @@ Rules:
 The commands below are for reference; the dev-server ones are for the user to run.
 
 ```bash
-# now (single app, npm)
-npx expo start
-npx expo lint
-npx tsc --noEmit
-npx expo install <pkg>        # ALWAYS for app deps; never npm/yarn/pnpm add
-npx expo install --fix        # fix incompatible versions
-npx expo-doctor               # diagnose dependency/config issues
+# run from the repo root
+pnpm lint | pnpm typecheck | pnpm test                    # via turbo
+pnpm --filter mobile exec expo install <pkg>             # ALWAYS for app deps
+pnpm --filter mobile exec expo install --fix             # fix incompatible versions
+(cd apps/mobile && npx expo-doctor)                     # diagnose dependency/config issues
+pnpm db:generate                                         # drizzle-kit generate, then:
+pnpm db:migrate                                          # apply migrations (unpooled URL)
+pnpm db:up                                               # local Docker Postgres 17 (pnpm db:down to stop)
+pnpm db:seed                                             # reference data (puroks, roles, ...)
+pnpm --filter @abucaynon/db seed:demo                    # DEMO data; refuses the production branch
 
-# after the Sprint 0 monorepo restructure (pnpm)
-pnpm dev | pnpm lint | pnpm typecheck | pnpm test        # via turbo
-pnpm --filter mobile exec expo install <pkg>
-pnpm --filter db exec drizzle-kit generate               # then migrate
+# dev servers (the user runs these, never the agent)
+pnpm --filter mobile start                               # Expo, from apps/mobile
+pnpm --filter api dev                                    # API on :4000
 npx inngest-cli@latest dev                               # local Inngest dev server
 ```
 

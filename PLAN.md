@@ -14,11 +14,11 @@ How to use: when an item is done (merged, CI green, QA-checked), change `- [ ]` 
 - [x] Barangay: real list of puroks -> (Purok 1 - 9)
 - [x] Barangay: hall office hours -> Monday to Friday (8-12Noon and 1-5pm)
 - [ ] Barangay: Kagawad / committee list
-- [ ] Barangay: required fields for Clearance, Residency, Indigency
+- [ ] Barangay: required fields for Clearance, Residency, Indigency (proposal in `DEFAULT_DOCUMENT_FIELDS`, 2026-12-12: Clearance cedula no.; Residency years lived here; Indigency household size, income source, income range. Civil status is on the profile. Waiting for the hall to confirm)
 - [ ] Barangay: equipment inventory counts (chairs, tables, tents)
 - [ ] Barangay + adviser: privacy policy text, Data Protection Officer name, retention approval
 - [ ] Apple Developer account ($99/yr) and Expo account
-- [ ] Service accounts: Clerk (dev + prod), Neon, Cloudflare R2, Upstash, Sentry, Railway/Render
+- [x] Service accounts: Clerk (dev + prod), Neon, ImageKit, Inngest, Upstash, Sentry, Railway/Render (keys in `.env`, 2026-12-08)
 
 ---
 
@@ -27,118 +27,121 @@ How to use: when an item is done (merged, CI green, QA-checked), change `- [ ]` 
 ### Monorepo
 
 - [ ] Commit the template cleanup currently in the working tree
-- [ ] Move the Expo app into `apps/mobile/` (git mv), remove npm lockfile and `reset-project` script
-- [ ] Root `package.json` with pnpm + turbo scripts (`dev`, `build`, `lint`, `typecheck`, `test`)
-- [ ] `pnpm-workspace.yaml`, `turbo.json`, `tsconfig.base.json` (strict)
-- [ ] Verify a single copy of react-native (`pnpm why react-native`) and the app boots from the monorepo
+- [x] Move the Expo app into `apps/mobile/` (git mv), remove npm lockfile and `reset-project` script (2026-12-08, not yet committed)
+- [x] Root `package.json` with pnpm + turbo scripts (`dev`, `build`, `lint`, `typecheck`, `test`) (2026-12-08, not yet committed)
+- [x] `pnpm-workspace.yaml`, `turbo.json`, `tsconfig.base.json` (strict) (2026-12-08, not yet committed)
+- [ ] Verify a single copy of react-native (`pnpm why react-native`) and the app boots from the monorepo (single copy, 0.88.1, confirmed 2026-12-08; boot check left)
 
 ### Shared packages
 
-- [ ] `packages/shared`: permission keys + default role bundles
-- [ ] `packages/shared`: status enums + allowed-transition tables
-- [ ] `packages/shared`: EN/FIL i18n files + key-parity test
-- [ ] `packages/db`: Drizzle setup, `drizzle.config.ts`, migrations folder
-- [ ] `packages/db`: local Postgres via docker-compose
-- [ ] `packages/db`: seed script (puroks, roles, permissions, document types, categories, committees, inventory, Super Admin)
+- [x] `packages/shared`: permission keys + default role bundles (2026-12-08, not yet committed)
+- [x] `packages/shared`: status enums + allowed-transition tables (2026-12-08, not yet committed)
+- [x] `packages/shared`: EN/FIL i18n files + key-parity test (2026-12-12, not yet committed)
+- [x] `packages/db`: Drizzle setup, `drizzle.config.ts`, migrations folder (2026-12-08, not yet committed)
+- [ ] `packages/db`: local Postgres via docker-compose (files added 2026-12-12; tick after the first successful `pnpm db:up`)
+- [x] `packages/db`: seed script (puroks, roles, permissions, document types, categories, committees, inventory, Super Admin) (2026-12-08, not yet committed)
 
 ### API skeleton
 
-- [ ] `apps/api` Express 5 app with Helmet, CORS, pino logging
-- [ ] Error middleware + standard error shape
-- [ ] `GET /healthz`
-- [ ] Vitest + Supertest setup against a test database
+- [x] `apps/api` Express 5 app with Helmet, CORS, pino logging (2026-12-08, not yet committed)
+- [x] Error middleware + standard error shape (2026-12-08, not yet committed)
+- [x] `GET /healthz` (2026-12-08, not yet committed)
+- [x] Vitest + Supertest setup against a test database (2026-12-08, not yet committed)
 
 ### Mobile baseline
 
-- [ ] Install core libraries with `npx expo install` (Clerk, TanStack Query, Zustand, RHF, i18next, Sentry, lucide)
+- [x] Install core libraries with `npx expo install` (Clerk, TanStack Query, Zustand, RHF, i18next, Sentry, lucide) (2026-12-08, not yet committed)
 - [ ] NativeWind spike on iOS / Android / web (fallback: StyleSheet tokens, record ADR)
-- [ ] Update `app.json`: name, bundle IDs, `web.output` for staff SPA, `web.bundler: metro`
-- [ ] Root layout with providers (Query, i18n, Sentry)
+- [ ] Update `app.json`: name, bundle IDs, `web.output` for staff SPA, `web.bundler: metro` (bundle IDs and `web.bundler` done; name is still `My_Abucaynon_App` and `web.output` is `server`)
+- [x] Root layout with providers (Query, i18n, Sentry) (2026-12-08, not yet committed)
 
 ### Delivery
 
 - [ ] `eas.json` profiles: development, preview (APK / TestFlight), production
 - [ ] GitHub Actions CI: install, lint, typecheck, test (with Postgres service)
 - [ ] Husky + lint-staged + Prettier + ESLint
-- [ ] `.env.example` for API and mobile; secrets in EAS / host only
+- [x] `.env.example` for API and mobile; secrets in EAS / host only (2026-12-08, not yet committed)
 - [ ] Deploy API to staging with migrations on deploy
 - [ ] Sentry receiving errors from app and API
-- [ ] Root `CLAUDE.md` (stack, commands, conventions) + `docs/adr/0001-monorepo.md`
+- [ ] Root `CLAUDE.md` (stack, commands, conventions) + `docs/adr/0001-monorepo.md` (`CLAUDE.md` + `AGENTS.md` done; ADR not written)
 
 ---
 
 ## Sprint 1: Auth, consent, profile, permissions
 
-- [ ] Clerk email-code sign-up / sign-in screens (custom, large text)
-- [ ] API auth chain: Clerk middleware → load user (lazy upsert) → permission check → verified check
-- [ ] `GET /v1/me` (user, profile, role, permissions, verified, consentRequired)
-- [ ] Data privacy consent screen + `POST /v1/me/consent` (versioned)
-- [ ] Complete profile screen + `PUT /v1/me/profile` + `GET /v1/puroks`
-- [ ] Route guard: onboarding → consent → profile → home
-- [ ] Pending-verification banner + "Visit the hall to verify" screen
-- [ ] `useCan(permission)` hook; staff area hidden for non-staff
+- [x] Clerk sign-up / sign-in screens (custom, large text), matched to `design/Authentication-Flow.png`: email + password Log In with Remember me, Sign Up (name, email, mobile, password) + email code, Forgot Password (emailed code → new password), public Terms / Privacy pages (2026-12-08, not yet committed)
+- [x] Google + Apple sign-in on the `(auth)` Sign In and Sign Up screens: one shared `useSocialSignIn` hook, native sheets in dev builds, browser SSO fallback (2026-12-08, not yet committed)
+- [x] Facebook sign-in button on Log In via Clerk browser SSO (`oauth_facebook`), EN + FIL strings (2026-12-11, not yet committed; needs Facebook enabled on the Clerk instance)
+- [x] API auth chain: Clerk middleware → load user (lazy upsert) → permission check → verified check (2026-12-08, not yet committed)
+- [x] `GET /v1/me` (user, profile, role, permissions, verified, consentRequired) (2026-12-08, not yet committed)
+- [x] Data privacy consent screen + `POST /v1/me/consent` (versioned) (2026-12-08, not yet committed)
+- [x] Complete profile screen + `PUT /v1/me/profile` + `GET /v1/puroks` (2026-12-08, not yet committed)
+- [x] Route guard: onboarding → consent → profile → home (2026-12-08, not yet committed)
+- [x] Pending-verification banner + "Visit the hall to verify" screen (2026-12-08, not yet committed)
+- [x] `useCan(permission)` hook; staff area hidden for non-staff: role-gated `(staff)` group + `GET /v1/staff/summary` (2026-12-08, not yet committed)
 - [x] Language picker on first launch (persisted)
-- [ ] Clerk `user.deleted` webhook (scrub PII, revoke tokens)
-- [ ] Tests: permission matrix, consent gate, webhook signature
+- [x] Clerk `user.created` webhook → Inngest `sync-clerk-user` job → upsert into `users` (dev mode, no Inngest keys) (2026-12-08, not yet committed)
+- [x] Clerk `user.updated` + `user.deleted` webhooks → Inngest `sync-clerk-user` / `delete-clerk-user` jobs: profile, inbox and reminders erased, records kept under the pseudonymous id, audited; device tokens still to revoke once Sprint 3 adds them (2026-12-08, not yet committed)
+- [x] Tests: permission matrix, consent gate, webhook signature (2026-12-08, not yet committed)
 - [ ] QA checklist passed (iOS + Android)
 
 ## Sprint 2: Verification, audit, design system
 
-- [ ] Design system components (Button, Text, Card, ListItem, StatusBadge, Timeline, EmptyState, ErrorState, FormField, Screen)
-- [ ] Staff web shell (sidebar on desktop, tabs on mobile)
-- [ ] `audit()` helper; audit entries on every staff write and on PII views
-- [ ] Residents directory (search, filter by purok / verified)
-- [ ] Resident detail + Verify action (ID type + last 4 recorded)
-- [ ] FIL translations for all existing strings
+- [x] Design system components (Button, Text, Card, ListItem, StatusBadge, Timeline, EmptyState, ErrorState, FormField, Screen) (Text + ListItem added 2026-12-14, plus `SearchBar`; not yet committed)
+- [x] Staff web shell (sidebar on desktop, tabs on mobile) (2026-12-15, not yet committed: NativeTabs on phones, headless-tabs `_layout.web.tsx` on web, approved exception recorded in AGENTS.md; `web.output` is still `server`, tracked in Sprint 0)
+- [x] `audit()` helper; audit entries on every staff write and on PII views (resident record view + verify, 2026-12-13, not yet committed; later staff tools must keep calling it)
+- [x] Residents directory (search, filter by purok / verified) (2026-12-13, not yet committed)
+- [x] Resident detail + Verify action (ID type + last 4 recorded) (2026-12-13, not yet committed; ID kept only in the audit entry, inbox notification sent, push waits for Sprint 3)
+- [x] FIL translations for all existing strings (2026-12-13, parity test green; native-speaker review is in Sprint 11)
 - [ ] QA checklist passed
 
 ## Sprint 3: Push, notifications, announcements
 
-- [ ] Notification permission prompt after onboarding + `POST /v1/devices`
-- [ ] APNs / FCM credentials configured via EAS
-- [ ] `notify()` outbox + Expo push dispatcher (chunks of 100)
-- [ ] Push receipts job (remove invalid tokens)
-- [ ] Deep links from push to the right screen
-- [ ] Notifications inbox (list, mark read, unread badge)
-- [ ] R2 presigned upload helper
-- [ ] Announcements manager (create, edit, pin, urgent, image)
-- [ ] Urgent announcement broadcast push to all devices
-- [ ] Resident announcements feed + detail
-- [ ] Verification push now sent when staff verify a resident
-- [ ] Tests: chunking, re-dispatch idempotency, token cleanup
+- [x] Notification permission prompt after onboarding + `POST /v1/devices` (2026-12-15, not yet committed; not yet tried on a phone); also `DELETE /v1/devices` on sign-out, tokens revoked on account deletion
+- [ ] APNs / FCM credentials configured via EAS (needs `npx eas-cli@latest init` first: app.json has no EAS projectId, so no push token can be issued yet)
+- [x] `notify()` outbox + Expo push dispatcher (chunks of 100) (2026-12-15, not yet committed; not yet tried on a phone); Inngest nudge + 1-minute cron backstop
+- [x] Push receipts job (remove invalid tokens) (2026-12-15, not yet committed; not yet tried on a phone)
+- [x] Deep links from push to the right screen (2026-12-15, not yet committed; not yet tried on a phone)
+- [x] Notifications inbox (list, mark read, unread badge) (2026-12-08, not yet committed)
+- [x] R2 presigned upload helper (ImageKit upload auth instead of R2, per the AGENTS.md stack; IMPLEMENTATION_PLAN.md still says R2)
+- [x] Announcements manager (create, edit, pin, urgent, image) (2026-12-15, not yet committed; not yet tried on a phone)
+- [x] Urgent announcement broadcast push to all devices (2026-12-15, not yet committed; not yet tried on a phone); once per announcement
+- [x] Resident announcements feed + detail (2026-12-08, not yet committed)
+- [x] Verification push now sent when staff verify a resident (2026-12-15, not yet committed; not yet tried on a phone)
+- [x] Tests: chunking, re-dispatch idempotency, token cleanup (2026-12-15, `apps/api/test/push.test.ts`)
 - [ ] QA checklist passed
 
 ## Sprint 4: Requests (resident side)
 
-- [ ] Document types catalog with `required_fields` definitions
-- [ ] Reference number generator `ABC-YYYY-NNNNNN`
-- [ ] One-open-request-per-type rule (partial unique index)
-- [ ] Idempotency-Key middleware
-- [ ] Dynamic request form (purpose + type-specific fields)
-- [ ] Submit → reference number confirmation
-- [ ] My Requests list
-- [ ] Request detail: status timeline + QR code
-- [ ] Needs Info: edit and resubmit
+- [x] Document types catalog with `required_fields` definitions
+- [x] Reference number generator `ABC-YYYY-NNNNNN`
+- [x] One-open-request-per-type rule (partial unique index)
+- [x] Idempotency-Key middleware (shared `lib/idempotency.ts`; DB-backed key per row, not Redis; staff announcements included)
+- [x] Dynamic request form (purpose + type-specific fields)
+- [x] Submit → reference number confirmation
+- [x] My Requests list
+- [x] Request detail: status timeline + QR code
+- [x] Needs Info: edit and resubmit
 - [ ] QA checklist passed
 
 ## Sprint 5: Requests (staff side)
 
-- [ ] `transition()` state machine helper (history + audit + notify in one transaction)
-- [ ] Requests queue (filters, oldest first, age shown)
-- [ ] Process request: allowed actions only, rejection reasons
-- [ ] Counter mode (web): search/scan reference → confirm ID → Release
-- [ ] Attachments: on-device compression, presigned upload, signed viewing
-- [ ] Tests: all valid/invalid transitions, notification + audit per action
+- [x] `transition()` state machine helper (history + audit + notify in one transaction)
+- [x] Requests queue (filters, oldest first, age shown)
+- [x] Process request: allowed actions only, rejection reasons
+- [x] Counter mode (web): search/scan reference → confirm ID → Release (the queue's search box; USB scanners type the reference; no camera scan)
+- [x] Attachments: on-device compression, presigned upload, signed viewing
+- [x] Tests: all valid/invalid transitions, notification + audit per action
 - [ ] Maestro flow 2 (request a clearance)
 - [ ] QA checklist passed
 
 ## Sprint 6: Reports (resident side)
 
-- [ ] Report form: category, description, purok, landmark, hide-identity toggle
-- [ ] Optional map pin (`expo-location` + `react-native-maps`)
-- [ ] Up to 3 photos, compressed; retry on failed uploads
-- [ ] Rate limit 5 reports/day (Upstash); flagged users blocked
-- [ ] My Reports list + report detail (timeline, public remarks)
+- [x] Report form: category, description, purok, landmark, hide-identity toggle
+- [x] Optional map pin (`expo-location` + `react-native-maps`)
+- [x] Up to 3 photos, compressed; retry on failed uploads
+- [x] Rate limit 5 reports/day; flagged users blocked (enforced in Postgres under a row lock instead of Upstash, which isn't set up yet)
+- [ ] My Reports list + report detail (timeline, public remarks): list, detail and timeline done; public remarks wait for Sprint 7
 - [ ] QA checklist passed
 
 ## Sprint 7: Reports (staff and officials)
@@ -156,26 +159,26 @@ How to use: when an item is done (merged, CI green, QA-checked), change `- [ ]` 
 
 ## Sprint 8: Court bookings
 
-- [ ] Migration: `btree_gist` + court exclusion constraint (incl. blocked periods)
-- [ ] Map conflict error (23P01) to `BOOKING_CONFLICT`
-- [ ] `GET /v1/court/availability`
-- [ ] Calendar: month view → day view with hourly slots (6:00–22:00)
-- [ ] Select consecutive slots + booking form
-- [ ] Settings-driven limits (1–60 days ahead, max 2 active, hours)
+- [x] Migration: `btree_gist` + court exclusion constraint (incl. blocked periods)
+- [x] Map conflict error (23P01) to `BOOKING_CONFLICT`
+- [x] `GET /v1/court/availability` (served at `/v1/bookings/court/availability`)
+- [ ] Calendar: month view → day view with hourly slots (7:00 AM – 1:00 AM)
+- [x] Select consecutive slots + booking form
+- [x] Settings-driven limits (1–60 days ahead, max 2 active, hours)
 - [ ] Staff block dates / slots
-- [ ] Test: 50 concurrent bookings for one slot → exactly 1 succeeds
+- [x] Test: 50 concurrent bookings for one slot → exactly 1 succeeds
 - [ ] QA checklist passed
 
 ## Sprint 9: Equipment, holds, booking staff tools
 
 - [ ] Inventory CRUD (staff)
-- [ ] Equipment booking: date range + item lines
-- [ ] Allocation with row locks (no over-allocation)
-- [ ] Pending holds inventory; 48h auto-expire job (advisory lock)
-- [ ] Resident cancel (≥24h before start)
-- [ ] My Bookings list + booking detail
-- [ ] Staff bookings calendar: approve / reject / picked up / returned / completed
-- [ ] Test: concurrent over-allocation, 48h expiry
+- [x] Equipment booking: date range + item lines
+- [x] Allocation with row locks (no over-allocation)
+- [x] Pending holds inventory; 48h auto-expire job (Inngest singleton instead of an advisory lock, per AGENTS.md)
+- [x] Resident cancel (≥24h before start)
+- [x] My Bookings list + booking detail
+- [ ] Staff bookings calendar: mark paid (at the hall) / approve (paid only) / reject / picked up / returned / completed
+- [x] Test: concurrent over-allocation, 48h expiry
 - [ ] Maestro flow 5 (book court / rent equipment)
 - [ ] QA checklist passed
 
@@ -184,7 +187,7 @@ How to use: when an item is done (merged, CI green, QA-checked), change `- [ ]` 
 ### Lost & Found
 
 - [ ] Board with Lost/Found tabs, search, category/date filters
-- [ ] Post item (one photo)
+- [x] Post item (one photo)
 - [ ] "This is mine" claim → staff queue → Returned (no PII shared)
 - [ ] Moderation: hide/remove with reason
 - [ ] Daily job: warn at 27 days, archive at 30, delete photos 90 days after archive
@@ -195,7 +198,7 @@ How to use: when an item is done (merged, CI green, QA-checked), change `- [ ]` 
 
 - [ ] Activities manager (staff CRUD)
 - [ ] Resident list + month calendar + detail
-- [ ] "Remind me" toggle
+- [x] "Remind me" toggle (2026-12-08, not yet committed)
 - [ ] Daily reminder job (08:00 Asia/Manila, for next-day activities)
 - [ ] QA checklist passed
 

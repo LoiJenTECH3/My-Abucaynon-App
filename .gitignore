@@ -40,6 +40,12 @@ yarn-error.*
 
 example
 
-# generated native folders
+# generated native folders (Continuous Native Generation)
 /ios
 /android
+apps/mobile/ios
+apps/mobile/android
+
+# turborepo cache
+.turbo
+.neon

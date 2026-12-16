@@ -1,0 +1,193 @@
+import { zodResolver } from "@hookform/resolvers/zod";
+import {
+  ID_TYPES,
+  verifyResidentSchema,
+  type ResidentDetail,
+  type VerifyResidentData,
+  type VerifyResidentInput,
+} from "@abucaynon/shared";
+import { useLocalSearchParams } from "expo-router";
+import { CircleCheck, LockKeyhole, ShieldCheck } from "lucide-react-native";
+import { useState } from "react";
+import { Controller, useForm } from "react-hook-form";
+import { useTranslation } from "react-i18next";
+import { Text, View } from "react-native";
+
+import { Card } from "@/components/ui/Card";
+import { ConfirmationDialog } from "@/components/ui/ConfirmationDialog";
+import { FormField } from "@/components/ui/FormField";
+import { PrimaryButton } from "@/components/ui/PrimaryButton";
+import { Screen } from "@/components/ui/Screen";
+import { SectionHeader } from "@/components/ui/SectionHeader";
+import { SelectField } from "@/components/ui/SelectField";
+import { ErrorState, LoadingState } from "@/components/ui/StateViews";
+import { VerificationBadge } from "@/components/ui/VerificationBadge";
+import { useCan, useMe } from "@/features/me/api";
+import { errorMessageKey } from "@/lib/api";
+import { formatDate } from "@/lib/format";
+import { colors, radii, spacing, typography } from "@/theme";
+
+import { useResident, useVerifyResident } from "../api";
+
+function fullName(r: ResidentDetail) {
+  return [r.firstName, r.middleName, r.lastName, r.suffix].filter(Boolean).join(" ");
+}
+
+function Field({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={{ gap: 2 }}>
+      <Text style={[typography.label, { color: colors["text-secondary"] }]}>{label}</Text>
+      <Text style={[typography.body, { color: colors["text-primary"] }]}>{value}</Text>
+    </View>
+  );
+}
+
+function Note({ icon: Icon, tone, text }: { icon: typeof ShieldCheck; tone: "info" | "success"; text: string }) {
+  return (
+    <View
+      accessibilityRole={tone === "success" ? "alert" : undefined}
+      style={{ flexDirection: "row", gap: spacing.sm, padding: spacing.md, borderRadius: radii.md, backgroundColor: colors[`${tone}-surface`] }}
+    >
+      <Icon size={22} color={colors[tone]} />
+      <Text style={[typography.body, { color: colors["text-primary"], flex: 1 }]}>{text}</Text>
+    </View>
+  );
+}
+
+/**
+ * Staff → Residents → one record. Opening it is audited by the API (resident PII).
+ * Staff with `residents.verify` record the ID type and last 4 characters, then
+ * confirm; the resident is notified.
+ */
+export function ResidentDetailScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const resident = useResident(id);
+
+  if (resident.isPending) return <LoadingState fullScreen />;
+  if (resident.isError) {
+    return <ErrorState fullScreen messageKey={errorMessageKey(resident.error)} onRetry={() => void resident.refetch()} />;
+  }
+  return <ResidentView resident={resident.data} onRefresh={() => void resident.refetch()} refreshing={resident.isRefetching} />;
+}
+
+function ResidentView({ resident, onRefresh, refreshing }: { resident: ResidentDetail; onRefresh: () => void; refreshing: boolean }) {
+  const { t } = useTranslation();
+  const canVerify = useCan("residents.verify");
+  const { data: me } = useMe();
+  const [justVerified, setJustVerified] = useState(false);
+  const name = fullName(resident);
+
+  return (
+    <Screen edges={[]} onRefresh={onRefresh} refreshing={refreshing}>
+      <Note icon={LockKeyhole} tone="info" text={t("staff.residents.privacyNote")} />
+      {justVerified ? <Note icon={CircleCheck} tone="success" text={t("staff.residents.verifiedDone", { name })} /> : null}
+
+      <Card style={{ gap: spacing.md }}>
+        <View style={{ gap: spacing.xs }}>
+          <Text accessibilityRole="header" style={[typography.title, { color: colors.navy }]}>
+            {name}
+          </Text>
+          <View style={{ alignSelf: "flex-start" }}>
+            <VerificationBadge state={resident.verifiedAt ? "verified" : "pending"} />
+          </View>
+          {resident.verifiedAt ? (
+            <Text style={[typography.caption, { color: colors["text-secondary"] }]}>
+              {resident.verifiedByName
+                ? t("staff.residents.verifiedOn", { date: formatDate(resident.verifiedAt), name: resident.verifiedByName })
+                : t("staff.residents.verifiedOnNoName", { date: formatDate(resident.verifiedAt) })}
+            </Text>
+          ) : null}
+        </View>
+        <Field label={t("profileForm.birthdate")} value={formatDate(`${resident.birthdate}T00:00:00+08:00`)} />
+        <Field label={t("profileForm.sex")} value={t(`profileForm.${resident.sex}`)} />
+        {resident.civilStatus ? (
+          <Field label={t("profileForm.civilStatus")} value={t(`profileForm.civilStatuses.${resident.civilStatus}`)} />
+        ) : null}
+        <Field label={t("profileForm.purok")} value={resident.purokName} />
+        <Field label={t("profileForm.address")} value={resident.addressLine} />
+        <Field label={t("profileForm.phone")} value={resident.phone} />
+        {resident.email ? <Field label={t("profileForm.email")} value={resident.email} /> : null}
+        <Field label={t("staff.residents.role")} value={t(`roles.${resident.role}`)} />
+        <Field label={t("staff.residents.registered")} value={formatDate(resident.createdAt)} />
+      </Card>
+
+      {resident.verifiedAt || !canVerify ? null : resident.id === me?.id ? (
+        <Note icon={ShieldCheck} tone="info" text={t("staff.residents.selfNote")} />
+      ) : (
+        <VerifyForm resident={resident} name={name} onVerified={() => setJustVerified(true)} />
+      )}
+    </Screen>
+  );
+}
+
+function VerifyForm({ resident, name, onVerified }: { resident: ResidentDetail; name: string; onVerified: () => void }) {
+  const { t } = useTranslation();
+  const verify = useVerifyResident(resident.id);
+  const [pending, setPending] = useState<VerifyResidentData | null>(null);
+  const { control, handleSubmit, formState } = useForm<VerifyResidentInput, unknown, VerifyResidentData>({
+    resolver: zodResolver(verifyResidentSchema),
+    defaultValues: { idLast4: "" },
+  });
+  const err = (field: keyof VerifyResidentInput) => {
+    const message = formState.errors[field]?.message;
+    return message ? t(message, { defaultValue: t("validation.invalid") }) : undefined;
+  };
+
+  return (
+    <View style={{ gap: spacing.md }}>
+      <SectionHeader title={t("staff.residents.verifyTitle")} />
+      <Text style={[typography.body, { color: colors["text-secondary"] }]}>{t("staff.residents.verifyIntro")}</Text>
+      <Controller
+        control={control}
+        name="idType"
+        render={({ field }) => (
+          <SelectField
+            label={t("staff.residents.idType")}
+            placeholder={t("staff.residents.idTypePlaceholder")}
+            searchable
+            options={ID_TYPES.map((type) => ({ value: type, label: t(`staff.idTypes.${type}`) }))}
+            value={field.value}
+            onChange={field.onChange}
+            error={err("idType")}
+          />
+        )}
+      />
+      <Controller
+        control={control}
+        name="idLast4"
+        render={({ field }) => (
+          <FormField
+            label={t("staff.residents.idLast4")}
+            hint={t("staff.residents.idLast4Hint")}
+            value={field.value}
+            onChangeText={field.onChange}
+            onBlur={field.onBlur}
+            error={err("idLast4")}
+            autoCapitalize="characters"
+            autoCorrect={false}
+            maxLength={4}
+          />
+        )}
+      />
+      {verify.isError ? <ErrorState messageKey={errorMessageKey(verify.error)} /> : null}
+      <PrimaryButton label={t("staff.residents.verifyAction")} onPress={() => void handleSubmit(setPending)()} />
+
+      <ConfirmationDialog
+        visible={pending !== null}
+        title={t("staff.residents.confirmTitle", { name })}
+        message={t("staff.residents.confirmBody")}
+        confirmLabel={t("staff.residents.verifyAction")}
+        cancelLabel={t("common.cancel")}
+        loading={verify.isPending}
+        onCancel={() => setPending(null)}
+        onConfirm={() => {
+          if (!pending) return;
+          verify.mutate(pending, {
+            onSuccess: onVerified,
+            onSettled: () => setPending(null),
+          });
+        }}
+      />
+    </View>
+  );
+}
