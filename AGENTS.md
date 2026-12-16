@@ -99,6 +99,7 @@ This project **always** uses native tabs. **JavaScript tabs are not allowed anyw
 - Don't style the tab bar with NativeWind; use NativeTabs props. Don't try to measure the tab bar height. On iOS 26+ the bar takes its look from the content behind it, so background props have no effect.
 - Long lists inside a tab: set `disableTransparentOnScrollEdge` if the bar looks transparent over a `FlatList`.
 - **Web (hall desktop export):** use the NativeTabs web fallback. Don't add a `_layout.web.tsx` with JS or headless tabs unless the user approves it.
+  - Approved exception (2026-12-15): `(staff)/_layout.web.tsx` uses Expo Router headless tabs (`expo-router/ui`) as a sidebar at ≥1024px and a bottom bar below. Phones still use the NativeTabs in `(staff)/_layout.tsx`; keep both tab sets identical.
 - Use badges (`NativeTabs.Trigger.Badge`) for counts such as unread notifications, kept short like "9+".
 
 Docs: https://docs.expo.dev/router/advanced/native-tabs/

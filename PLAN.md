@@ -87,28 +87,28 @@ How to use: when an item is done (merged, CI green, QA-checked), change `- [ ]` 
 
 ## Sprint 2: Verification, audit, design system
 
-- [ ] Design system components (Button, Text, Card, ListItem, StatusBadge, Timeline, EmptyState, ErrorState, FormField, Screen)
-- [ ] Staff web shell (sidebar on desktop, tabs on mobile)
-- [ ] `audit()` helper; audit entries on every staff write and on PII views
-- [ ] Residents directory (search, filter by purok / verified)
-- [ ] Resident detail + Verify action (ID type + last 4 recorded)
-- [ ] FIL translations for all existing strings
+- [x] Design system components (Button, Text, Card, ListItem, StatusBadge, Timeline, EmptyState, ErrorState, FormField, Screen) (Text + ListItem added 2026-12-14, plus `SearchBar`; not yet committed)
+- [x] Staff web shell (sidebar on desktop, tabs on mobile) (2026-12-15, not yet committed: NativeTabs on phones, headless-tabs `_layout.web.tsx` on web, approved exception recorded in AGENTS.md; `web.output` is still `server`, tracked in Sprint 0)
+- [x] `audit()` helper; audit entries on every staff write and on PII views (resident record view + verify, 2026-12-13, not yet committed; later staff tools must keep calling it)
+- [x] Residents directory (search, filter by purok / verified) (2026-12-13, not yet committed)
+- [x] Resident detail + Verify action (ID type + last 4 recorded) (2026-12-13, not yet committed; ID kept only in the audit entry, inbox notification sent, push waits for Sprint 3)
+- [x] FIL translations for all existing strings (2026-12-13, parity test green; native-speaker review is in Sprint 11)
 - [ ] QA checklist passed
 
 ## Sprint 3: Push, notifications, announcements
 
-- [ ] Notification permission prompt after onboarding + `POST /v1/devices`
-- [ ] APNs / FCM credentials configured via EAS
-- [ ] `notify()` outbox + Expo push dispatcher (chunks of 100)
-- [ ] Push receipts job (remove invalid tokens)
-- [ ] Deep links from push to the right screen
+- [x] Notification permission prompt after onboarding + `POST /v1/devices` (2026-12-15, not yet committed; not yet tried on a phone); also `DELETE /v1/devices` on sign-out, tokens revoked on account deletion
+- [ ] APNs / FCM credentials configured via EAS (needs `npx eas-cli@latest init` first: app.json has no EAS projectId, so no push token can be issued yet)
+- [x] `notify()` outbox + Expo push dispatcher (chunks of 100) (2026-12-15, not yet committed; not yet tried on a phone); Inngest nudge + 1-minute cron backstop
+- [x] Push receipts job (remove invalid tokens) (2026-12-15, not yet committed; not yet tried on a phone)
+- [x] Deep links from push to the right screen (2026-12-15, not yet committed; not yet tried on a phone)
 - [x] Notifications inbox (list, mark read, unread badge) (2026-12-08, not yet committed)
-- [ ] R2 presigned upload helper
-- [ ] Announcements manager (create, edit, pin, urgent, image)
-- [ ] Urgent announcement broadcast push to all devices
+- [x] R2 presigned upload helper (ImageKit upload auth instead of R2, per the AGENTS.md stack; IMPLEMENTATION_PLAN.md still says R2)
+- [x] Announcements manager (create, edit, pin, urgent, image) (2026-12-15, not yet committed; not yet tried on a phone)
+- [x] Urgent announcement broadcast push to all devices (2026-12-15, not yet committed; not yet tried on a phone); once per announcement
 - [x] Resident announcements feed + detail (2026-12-08, not yet committed)
-- [ ] Verification push now sent when staff verify a resident
-- [ ] Tests: chunking, re-dispatch idempotency, token cleanup
+- [x] Verification push now sent when staff verify a resident (2026-12-15, not yet committed; not yet tried on a phone)
+- [x] Tests: chunking, re-dispatch idempotency, token cleanup (2026-12-15, `apps/api/test/push.test.ts`)
 - [ ] QA checklist passed
 
 ## Sprint 4: Requests (resident side)
@@ -116,22 +116,22 @@ How to use: when an item is done (merged, CI green, QA-checked), change `- [ ]` 
 - [x] Document types catalog with `required_fields` definitions
 - [x] Reference number generator `ABC-YYYY-NNNNNN`
 - [x] One-open-request-per-type rule (partial unique index)
-- [ ] Idempotency-Key middleware
+- [x] Idempotency-Key middleware (shared `lib/idempotency.ts`; DB-backed key per row, not Redis; staff announcements included)
 - [x] Dynamic request form (purpose + type-specific fields)
 - [x] Submit → reference number confirmation
 - [x] My Requests list
 - [x] Request detail: status timeline + QR code
-- [ ] Needs Info: edit and resubmit
+- [x] Needs Info: edit and resubmit
 - [ ] QA checklist passed
 
 ## Sprint 5: Requests (staff side)
 
-- [ ] `transition()` state machine helper (history + audit + notify in one transaction)
-- [ ] Requests queue (filters, oldest first, age shown)
-- [ ] Process request: allowed actions only, rejection reasons
-- [ ] Counter mode (web): search/scan reference → confirm ID → Release
-- [ ] Attachments: on-device compression, presigned upload, signed viewing
-- [ ] Tests: all valid/invalid transitions, notification + audit per action
+- [x] `transition()` state machine helper (history + audit + notify in one transaction)
+- [x] Requests queue (filters, oldest first, age shown)
+- [x] Process request: allowed actions only, rejection reasons
+- [x] Counter mode (web): search/scan reference → confirm ID → Release (the queue's search box; USB scanners type the reference; no camera scan)
+- [x] Attachments: on-device compression, presigned upload, signed viewing
+- [x] Tests: all valid/invalid transitions, notification + audit per action
 - [ ] Maestro flow 2 (request a clearance)
 - [ ] QA checklist passed
 
