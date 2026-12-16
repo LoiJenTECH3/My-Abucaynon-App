@@ -1,7 +1,7 @@
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { TabList, TabSlot, TabTrigger, Tabs, type TabTriggerSlotProps } from "expo-router/ui";
-import { ArrowLeft, FileText, LayoutDashboard, Megaphone, Users, type LucideIcon } from "lucide-react-native";
+import { ArrowLeft, CalendarDays, FileText, LayoutDashboard, Megaphone, Users, type LucideIcon } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { Pressable, Text, View, useWindowDimensions } from "react-native";
 
@@ -57,6 +57,7 @@ export default function StaffWebLayout() {
   const triggers = [
     { name: "staff", href: "/staff", icon: LayoutDashboard, label: t("staff.tabs.dashboard") },
     { name: "requests", href: "/requests", icon: FileText, label: t("staff.tabs.requests") },
+    { name: "bookings", href: "/bookings", icon: CalendarDays, label: t("staff.tabs.bookings") },
     { name: "residents", href: "/residents", icon: Users, label: t("staff.tabs.residents") },
     { name: "manage-announcements", href: "/manage-announcements", icon: Megaphone, label: t("staff.tabs.announcements") },
   ] as const;

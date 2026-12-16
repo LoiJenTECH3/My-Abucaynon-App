@@ -20,7 +20,8 @@ import { colors, radii, spacing, typography } from "@/theme";
 
 /** Sun … Sat, from a known Sunday (2026-01-04). */
 const WEEK = Array.from({ length: 7 }, (_, i) => addDays("2026-01-04", i));
-const CELL_HEIGHT = 48;
+/** Day box height: phone size, and the larger desktop size (staff web). */
+const CELL_HEIGHT = { regular: 48, large: 84 } as const;
 
 /** Translucent box fill behind a marked day: red "full", gold "partial". The day's a11y label also names it. */
 export const DAY_MARK_FILLS = { full: "rgba(229, 57, 53, 0.22)", partial: "rgba(255, 179, 0, 0.32)" } as const;
@@ -36,6 +37,7 @@ const TODAY_RING = colors["primary-light"];
  * fills a day's box: red "full" (fully booked), gold "partial" (some hours free); `legend`
  * explains them in the key under the grid.
  * Today (Asia/Manila) always has a blue ring, even when it can't be picked.
+ * `size="large"` (desktop) gives taller boxes, bigger numbers and short weekday names.
  */
 export function MonthCalendar({
   value,
@@ -46,6 +48,7 @@ export function MonthCalendar({
   marks,
   legend,
   onMonthChange,
+  size = "regular",
 }: {
   /** Selected "YYYY-MM-DD", or "" for none. */
   value: string;
@@ -59,7 +62,10 @@ export function MonthCalendar({
   legend?: { mark: DayMark; label: string }[];
   /** Called with the shown month's first day ("YYYY-MM-01") on mount and when it changes. */
   onMonthChange?: (monthStart: string) => void;
+  size?: "regular" | "large";
 }) {
+  const large = size === "large";
+  const cellHeight = CELL_HEIGHT[size];
   const { t } = useTranslation();
   const [month, setMonth] = useState(() => monthStart(value || maxDate));
   useEffect(() => {
@@ -118,7 +124,7 @@ export function MonthCalendar({
     >
       <View style={{ flexDirection: "row", alignItems: "center" }}>
         {arrow(-1, canPrev)}
-        <Text accessibilityRole="header" style={[typography.sectionTitle, { flex: 1, textAlign: "center", color: colors.navy }]}>
+        <Text accessibilityRole="header" style={[large ? typography.title : typography.sectionTitle, { flex: 1, textAlign: "center", color: colors.navy }]}>
           {formatMonth(month)}
         </Text>
         {arrow(1, canNext)}
@@ -128,17 +134,17 @@ export function MonthCalendar({
         {WEEK.map((day) => (
           <Text
             key={day}
-            style={[typography.caption, { flex: 1, textAlign: "center", fontSize: 13, color: colors["text-secondary"] }]}
+            style={[typography.caption, { flex: 1, textAlign: "center", fontSize: large ? 15 : 13, color: colors["text-secondary"] }]}
           >
-            {fmt({ weekday: "narrow" }, day)}
+            {fmt({ weekday: large ? "short" : "narrow" }, day)}
           </Text>
         ))}
       </View>
 
       {weeks.map((week, w) => (
-        <View key={w} style={{ flexDirection: "row", gap: 2 }}>
+        <View key={w} style={{ flexDirection: "row", gap: large ? 6 : 2 }}>
           {week.map((day, d) => {
-            if (!day) return <View key={`e${d}`} style={{ flex: 1, height: CELL_HEIGHT }} />;
+            if (!day) return <View key={`e${d}`} style={{ flex: 1, height: cellHeight }} />;
             const selected = day === value;
             const inRange = Boolean(rangeEnd && value && day > value && day <= rangeEnd);
             const enabled = day >= minDate && day <= maxDate;
@@ -156,7 +162,7 @@ export function MonthCalendar({
                 cssInterop={false}
                 style={({ pressed }) => ({
                   flex: 1,
-                  height: CELL_HEIGHT,
+                  height: cellHeight,
                   alignItems: "center",
                   justifyContent: "center",
                   borderRadius: radii.md,
@@ -175,7 +181,7 @@ export function MonthCalendar({
               >
                 <Text
                   style={[
-                    typography.body,
+                    large ? typography.sectionTitle : typography.body,
                     {
                       fontWeight: selected || isToday ? "700" : "500",
                       color: selected ? "#FFFFFF" : isToday ? colors.primary : enabled ? colors.navy : colors["text-secondary"],

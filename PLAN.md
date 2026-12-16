@@ -104,7 +104,7 @@ How to use: when an item is done (merged, CI green, QA-checked), change `- [ ]` 
 - [x] Deep links from push to the right screen (2026-12-15, not yet committed; not yet tried on a phone)
 - [x] Notifications inbox (list, mark read, unread badge) (2026-12-08, not yet committed)
 - [x] R2 presigned upload helper (ImageKit upload auth instead of R2, per the AGENTS.md stack; IMPLEMENTATION_PLAN.md still says R2)
-- [x] Announcements manager (create, edit, pin, urgent, image) (2026-12-15, not yet committed; not yet tried on a phone)
+- [x] Announcements manager (create, edit, pin, urgent, image) (2026-12-15, not yet committed; not yet tried on a phone); delete added 2026-12-16 (audited, image removed)
 - [x] Urgent announcement broadcast push to all devices (2026-12-15, not yet committed; not yet tried on a phone); once per announcement
 - [x] Resident announcements feed + detail (2026-12-08, not yet committed)
 - [x] Verification push now sent when staff verify a resident (2026-12-15, not yet committed; not yet tried on a phone)
@@ -177,7 +177,7 @@ How to use: when an item is done (merged, CI green, QA-checked), change `- [ ]` 
 - [x] Pending holds inventory; 48h auto-expire job (Inngest singleton instead of an advisory lock, per AGENTS.md)
 - [x] Resident cancel (≥24h before start)
 - [x] My Bookings list + booking detail
-- [ ] Staff bookings calendar: mark paid (at the hall) / approve (paid only) / reject / picked up / returned / completed
+- [ ] Staff bookings calendar: mark paid (at the hall) / approve (paid only) / reject / picked up / returned / completed (2026-12-16: view-only Bookings tab done, Court Schedule + Rentals Inventory per day; the actions are still to do)
 - [x] Test: concurrent over-allocation, 48h expiry
 - [ ] Maestro flow 5 (book court / rent equipment)
 - [ ] QA checklist passed
