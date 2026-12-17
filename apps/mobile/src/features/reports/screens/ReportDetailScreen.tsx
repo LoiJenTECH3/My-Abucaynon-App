@@ -199,8 +199,8 @@ function ReportDetailView({
             onChange={setNewPhotos}
             max={REPORT_RULES.maxPhotos - report.photos.length}
             disabled={progress !== null}
+            hint={`${t("reports.photos.hint", { max: REPORT_RULES.maxPhotos - report.photos.length })}\n\n${t("reports.photos.addHint")}`}
           />
-          <Text style={[typography.caption, { color: colors["text-secondary"] }]}>{t("reports.photos.addHint")}</Text>
           {uploadError ? <Banner tone="error" text={t(uploadError)} /> : null}
           {newPhotos.length > 0 ? (
             <Button

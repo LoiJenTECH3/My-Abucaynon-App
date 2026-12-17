@@ -1,10 +1,11 @@
 import { router } from "expo-router";
-import { ClipboardList, TriangleAlert } from "lucide-react-native";
+import { ClipboardList } from "lucide-react-native";
 import { useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 
 import { ConfirmationDialog } from "@/components/ui/ConfirmationDialog";
+import { HeaderInfo } from "@/components/ui/InfoButton";
 import { InfiniteList } from "@/components/ui/InfiniteList";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { Screen } from "@/components/ui/Screen";
@@ -14,7 +15,7 @@ import { useCan } from "@/features/me/api";
 import { OpenAllDayNote } from "@/features/services/components/OpenAllDayNote";
 import { useProtectedAction } from "@/features/services/useProtectedAction";
 import { useRefreshOnFocus } from "@/lib/useRefreshOnFocus";
-import { colors, spacing, typography } from "@/theme";
+import { spacing } from "@/theme";
 
 import { useMyReports } from "../api";
 import { ReportCard } from "../components/ReportCard";
@@ -28,10 +29,7 @@ export function ReportsScreen() {
 
   const header = (
     <View style={{ gap: spacing.md }}>
-      <View style={{ flexDirection: "row", gap: spacing.sm, alignItems: "flex-start" }}>
-        <TriangleAlert size={24} color={colors.warning} strokeWidth={2.25} />
-        <Text style={[typography.body, { color: colors["text-primary"], flex: 1 }]}>{t("services.reports.intro")}</Text>
-      </View>
+      <HeaderInfo title={t("services.reports.title")} body={t("services.reports.intro")} />
       <OpenAllDayNote bodyKey="reports.openAllDayBody" />
       <PrimaryButton
         label={t("services.reports.action")}

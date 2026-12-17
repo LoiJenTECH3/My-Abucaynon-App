@@ -6,12 +6,15 @@ import {
   residentsPageSchema,
   courtMonthSchema,
   staffBorrowersPageSchema,
+  staffPendingBookingsPageSchema,
   staffCourtDaySchema,
   staffInventoryDaySchema,
   staffRequestDetailSchema,
   staffRequestsPageSchema,
   staffSummarySchema,
   type AnnouncementData,
+  type BookingActionData,
+  type CourtBlockCreateData,
   type DocumentTypeCode,
   type RequestTransitionData,
   type VerifyResidentData,
@@ -36,6 +39,7 @@ export const staffKeys = {
   courtMonth: (month: string) => ["staff", "bookings", "court-month", month] as const,
   courtDay: (date: string) => ["staff", "bookings", "court", date] as const,
   borrowers: ["staff", "bookings", "borrowers"] as const,
+  pendingBookings: ["staff", "bookings", "pending"] as const,
   inventoryDay: (date: string) => ["staff", "bookings", "inventory", date] as const,
   residents: ["staff", "residents"] as const,
   residentList: (f: ResidentFilters) => ["staff", "residents", "list", f] as const,
@@ -155,6 +159,36 @@ export function useStaffBorrowers(enabled = true) {
   });
 }
 
+/** The approvals queue: every Pending reservation (court and equipment), soonest first, 20 per page. */
+export function useStaffPendingBookings() {
+  const api = useApi();
+  return useInfiniteQuery({
+    queryKey: staffKeys.pendingBookings,
+    initialPageParam: null as string | null,
+    queryFn: ({ pageParam, signal }) => {
+      const qs = new URLSearchParams({ limit: "20" });
+      if (pageParam) qs.set("cursor", pageParam);
+      return api(`/staff/bookings/pending?${qs.toString()}`, { schema: staffPendingBookingsPageSchema, signal });
+    },
+    getNextPageParam: (last) => last.nextCursor,
+  });
+}
+
+/** Mark paid / approve / reject a Pending booking. Refreshes every staff bookings view and the dashboard counts. */
+export function useBookingAction() {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string; input: BookingActionData }) =>
+      api(`/staff/bookings/${id}/action`, { method: "POST", body: input }),
+    onSettled: () => {
+      // Settled, not success: a 409 (someone else acted first) also means our copy is stale.
+      void qc.invalidateQueries({ queryKey: staffKeys.bookings });
+      void qc.invalidateQueries({ queryKey: staffKeys.summary });
+    },
+  });
+}
+
 /** Median request turnaround, this week against last week (analytics.view only). */
 export function useRequestTurnaround(enabled: boolean) {
   const api = useApi();
@@ -235,5 +269,28 @@ export function useSaveAnnouncement(id?: string) {
       qc.setQueryData(announcementKeys.detail(saved.id), saved);
       void qc.invalidateQueries({ queryKey: announcementKeys.all });
     },
+  });
+}
+
+/** Close court hours (events, maintenance). One Idempotency-Key per block, renewed after each success. */
+export function useCreateCourtBlock() {
+  const api = useApi();
+  const qc = useQueryClient();
+  const [idempotencyKey, setKey] = useState(() => Crypto.randomUUID());
+  return useMutation({
+    mutationFn: (input: CourtBlockCreateData) =>
+      api("/staff/bookings/court/blocks", { method: "POST", body: input, headers: { "Idempotency-Key": idempotencyKey } }),
+    onSuccess: () => setKey(Crypto.randomUUID()),
+    onSettled: () => void qc.invalidateQueries({ queryKey: staffKeys.bookings }),
+  });
+}
+
+/** Reopen a block's hours. */
+export function useDeleteCourtBlock() {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api(`/staff/bookings/court/blocks/${id}`, { method: "DELETE" }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: staffKeys.bookings }),
   });
 }

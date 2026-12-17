@@ -214,7 +214,7 @@ function RequestForm({ existing }: { existing?: RequestDetail }) {
       {/* Printed on every document; shown, not asked again. */}
       {profile ? (
         <View style={{ gap: spacing.sm }}>
-          <SectionHeader title={t("requests.form.yourDetails")} />
+          <SectionHeader title={t("requests.form.yourDetails")} info={t("requests.form.yourDetailsNote")} />
           <Card style={{ gap: spacing.sm }}>
             <Detail
               label={t("profile.name")}
@@ -254,9 +254,6 @@ function RequestForm({ existing }: { existing?: RequestDetail }) {
               </View>
             )}
             <Detail label={t("profileForm.address")} value={`${profile.addressLine}, ${profile.purokName}`} />
-            <Text style={[typography.caption, { color: colors["text-secondary"] }]}>
-              {t("requests.form.yourDetailsNote")}
-            </Text>
           </Card>
         </View>
       ) : null}

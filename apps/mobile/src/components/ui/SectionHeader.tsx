@@ -4,17 +4,25 @@ import { Pressable, Text, View } from "react-native";
 
 import { colors, gradients, spacing, typography } from "@/theme";
 
-/** Section title with a gradient accent bar and an optional "See all" link (48dp tap target). */
+import { InfoButton } from "./InfoButton";
+
+/**
+ * Section title with an optional "See all" link (48dp tap target) and an optional
+ * "i" that explains the section, after a gradient accent bar.
+ */
 export function SectionHeader({
   title,
   actionLabel,
   onAction,
   actionA11yLabel,
+  info,
 }: {
   title: string;
   actionLabel?: string;
   onAction?: () => void;
   actionA11yLabel?: string;
+  /** Translated explanation shown by the "i". */
+  info?: string;
 }) {
   return (
     <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" }}>
@@ -28,6 +36,7 @@ export function SectionHeader({
         <Text accessibilityRole="header" style={[typography.sectionTitle, { color: colors.navy, flexShrink: 1 }]}>
           {title}
         </Text>
+        {info ? <InfoButton title={title} body={info} /> : null}
       </View>
       {actionLabel && onAction ? (
         <Pressable

@@ -16,6 +16,7 @@ import { OpenAllDayNote } from "@/features/services/components/OpenAllDayNote";
 import { useProtectedAction } from "@/features/services/useProtectedAction";
 import { useRefreshOnFocus } from "@/lib/useRefreshOnFocus";
 import { colors, radii, spacing, typography } from "@/theme";
+import { HeaderInfo, InfoButton } from "@/components/ui/InfoButton";
 
 import { RequestCard } from "../components/RequestCard";
 import { useMyRequests } from "../api";
@@ -29,24 +30,23 @@ export function RequestsScreen() {
 
   const header = (
     <View style={{ gap: spacing.md }}>
-      <Text style={[typography.body, { color: colors["text-primary"] }]}>{t("services.documents.intro")}</Text>
+      <HeaderInfo title={t("services.documents.title")} body={t("services.documents.intro")} />
       <OpenAllDayNote bodyKey="requests.openAllDayBody" />
       <View
-        accessible
-        accessibilityLabel={`${t("requests.paymentTitle")}. ${t("requests.paymentBody")}`}
         style={{
           flexDirection: "row",
+          alignItems: "center",
           gap: spacing.sm,
-          padding: spacing.md,
+          paddingLeft: spacing.md,
+          paddingRight: spacing.xs,
+          minHeight: 48,
           borderRadius: radii.md,
           backgroundColor: colors["accent-surface"],
         }}
       >
-        <Banknote size={22} color={colors.warning} strokeWidth={2.25} />
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text style={[typography.label, { color: colors.navy }]}>{t("requests.paymentTitle")}</Text>
-          <Text style={[typography.caption, { color: colors["text-primary"] }]}>{t("requests.paymentBody")}</Text>
-        </View>
+        <Banknote size={20} color={colors.warning} strokeWidth={2.25} />
+        <Text style={[typography.label, { color: colors.navy, flex: 1 }]}>{t("requests.paymentTitle")}</Text>
+        <InfoButton title={t("requests.paymentTitle")} body={t("requests.paymentBody")} color={colors.warning} />
       </View>
       <SectionHeader title={t("services.documents.optionsTitle")} />
       <View style={{ gap: spacing.sm }}>
@@ -86,12 +86,7 @@ export function RequestsScreen() {
             >
               <FileText size={26} color="#1557B0" strokeWidth={2.25} />
             </View>
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text style={[typography.label, { color: colors.navy }]}>{t(`documents.${code}`)}</Text>
-              <Text style={[typography.caption, { color: colors["text-secondary"] }]}>
-                {t(`documents.descriptions.${code}`)}
-              </Text>
-            </View>
+            <Text style={[typography.label, { color: colors.navy, flex: 1 }]}>{t(`documents.${code}`)}</Text>
             <ChevronRight size={22} color={colors["text-secondary"]} />
           </Pressable>
         ))}

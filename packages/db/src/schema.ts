@@ -386,6 +386,23 @@ export const bookingLines = pgTable(
   (t) => [primaryKey({ columns: [t.bookingId, t.itemId] })],
 );
 
+/** Staff status changes on a booking (approve, reject, …), written by transitionBooking(). */
+export const bookingStatusHistory = pgTable(
+  "booking_status_history",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    bookingId: uuid("booking_id")
+      .notNull()
+      .references(() => bookings.id, { onDelete: "cascade" }),
+    fromStatus: bookingStatus("from_status"),
+    toStatus: bookingStatus("to_status").notNull(),
+    actorId: uuid("actor_id").references(() => users.id),
+    reason: text("reason"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("booking_status_history_booking_idx").on(t.bookingId, t.createdAt)],
+);
+
 // ── Lost & found (Sprint 10 adds claims, photos, archive job) ────────
 
 export const lostFoundItems = pgTable(

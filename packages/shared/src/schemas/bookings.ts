@@ -223,3 +223,82 @@ export const staffBorrowerSchema = staffBookingSchema.extend({
 });
 export type StaffBorrower = z.infer<typeof staffBorrowerSchema>;
 export const staffBorrowersPageSchema = pageSchema(staffBorrowerSchema);
+
+/** Reservations waiting on staff (Pending, paid or not): the approvals queue, soonest first. */
+export const staffPendingBookingsPageSchema = staffBorrowersPageSchema;
+
+/**
+ * Staff decisions on a Pending booking (bookings.process): confirm it was paid at
+ * the hall, approve it (paid only) so it shows as Booked, or reject it with a reason.
+ */
+/** Staff decisions: payment and approval, then the rental handover (pick_up → return). */
+export const BOOKING_ACTIONS = ["mark_paid", "approve", "reject", "pick_up", "return"] as const;
+export type BookingAction = (typeof BOOKING_ACTIONS)[number];
+
+export const bookingActionSchema = z
+  .object({
+    action: z.enum(BOOKING_ACTIONS),
+    reason: z
+      .string()
+      .trim()
+      .max(300, "validation.tooLong")
+      .optional()
+      .transform((v) => (v ? v : undefined)),
+  })
+  .refine((v) => v.action !== "reject" || Boolean(v.reason), { path: ["reason"], message: "validation.required" });
+export type BookingActionInput = z.input<typeof bookingActionSchema>;
+export type BookingActionData = z.output<typeof bookingActionSchema>;
+
+// ── Court blocks (staff: events, maintenance) ──────────────────────────
+
+export const COURT_BLOCK_REASON_MAX = 120;
+
+/**
+ * Staff close the court for some hours of one day (or the whole day) with a
+ * label residents see as "Not available". Stored as a `blocked` court booking,
+ * so the same exclusion constraint keeps it from overlapping any booking.
+ */
+export const courtBlockCreateSchema = z
+  .object({
+    date: dateString,
+    startHour: z.number().int().min(BOOKING_RULES.courtOpenHour).max(BOOKING_RULES.courtCloseHour - 1),
+    hours: z.number().int().min(1).max(BOOKING_RULES.courtCloseHour - BOOKING_RULES.courtOpenHour),
+    reason: z.string().trim().min(1, "validation.required").max(COURT_BLOCK_REASON_MAX, "validation.tooLong"),
+  })
+  .refine((v) => v.startHour + v.hours <= BOOKING_RULES.courtCloseHour, {
+    path: ["hours"],
+    message: "validation.bookingHours",
+  });
+export type CourtBlockCreateInput = z.input<typeof courtBlockCreateSchema>;
+export type CourtBlockCreateData = z.output<typeof courtBlockCreateSchema>;
+
+/** One stretch of a court day: free hours, or the hours one booking or block holds. */
+export type CourtSegment<B> = { startsAt: string; endsAt: string; hours: number; booking: B | null };
+
+/**
+ * Splits one court day (Asia/Manila, `YYYY-MM-DD`) into 1-hour slots from the
+ * open to the close hour and merges neighbours: consecutive free hours become one
+ * free stretch, and each booking or block becomes one stretch over its hours.
+ */
+export function courtDaySegments<B extends { id: string; startsAt: string; endsAt: string }>(
+  date: string,
+  bookings: B[],
+  openHour: number = BOOKING_RULES.courtOpenHour,
+  closeHour: number = BOOKING_RULES.courtCloseHour,
+): CourtSegment<B>[] {
+  const HOUR = 3_600_000;
+  const midnight = Date.parse(`${date}T00:00:00+08:00`);
+  const segments: CourtSegment<B>[] = [];
+  for (let h = openHour; h < closeHour; h++) {
+    const start = midnight + h * HOUR;
+    const booking = bookings.find((b) => Date.parse(b.startsAt) <= start && start < Date.parse(b.endsAt)) ?? null;
+    const last = segments.at(-1);
+    if (last && (last.booking?.id ?? null) === (booking?.id ?? null)) {
+      last.endsAt = new Date(start + HOUR).toISOString();
+      last.hours += 1;
+    } else {
+      segments.push({ startsAt: new Date(start).toISOString(), endsAt: new Date(start + HOUR).toISOString(), hours: 1, booking });
+    }
+  }
+  return segments;
+}

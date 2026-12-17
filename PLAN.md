@@ -165,7 +165,7 @@ How to use: when an item is done (merged, CI green, QA-checked), change `- [ ]` 
 - [ ] Calendar: month view → day view with hourly slots (7:00 AM – 1:00 AM)
 - [x] Select consecutive slots + booking form
 - [x] Settings-driven limits (1–60 days ahead, max 2 active, hours)
-- [ ] Staff block dates / slots
+- [x] Staff block dates / slots (Court Schedule: close a free stretch with a reason, reopen a block; `POST/DELETE /v1/staff/bookings/court/blocks`, audited)
 - [x] Test: 50 concurrent bookings for one slot → exactly 1 succeeds
 - [ ] QA checklist passed
 
@@ -177,7 +177,7 @@ How to use: when an item is done (merged, CI green, QA-checked), change `- [ ]` 
 - [x] Pending holds inventory; 48h auto-expire job (Inngest singleton instead of an advisory lock, per AGENTS.md)
 - [x] Resident cancel (≥24h before start)
 - [x] My Bookings list + booking detail
-- [ ] Staff bookings calendar: mark paid (at the hall) / approve (paid only) / reject / picked up / returned / completed (2026-12-16: view-only Bookings tab done, Court Schedule + Rentals Inventory per day; the actions are still to do)
+- [ ] Staff bookings calendar: mark paid (at the hall) / approve (paid only) / reject / picked up / returned / completed (2026-12-16: Bookings tab with Court Schedule + Rentals Inventory; Approvals view done: mark paid / approve (paid only) / reject with reason, via transitionBooking() with booking_status_history. 2026-12-17: rental handover done in Rentals Inventory: Hand over (picked up) / Mark returned, overdue rentals stay counted as out. Still to do: court in use / completed)
 - [x] Test: concurrent over-allocation, 48h expiry
 - [ ] Maestro flow 5 (book court / rent equipment)
 - [ ] QA checklist passed

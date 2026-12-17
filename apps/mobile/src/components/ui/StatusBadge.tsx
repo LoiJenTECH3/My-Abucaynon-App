@@ -18,7 +18,7 @@ import {
 } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 
-import { StatusChip, type Tone } from "./StatusChip";
+import { StatusChip, type ChipSize, type Tone } from "./StatusChip";
 
 type Look = { tone: Tone; icon: LucideIcon };
 
@@ -53,15 +53,16 @@ const BOOKING: Record<BookingDisplayStatus, Look> = {
   blocked: { tone: "neutral", icon: Ban },
 };
 
-export type StatusBadgeProps =
+export type StatusBadgeProps = (
   | { kind: "request"; status: RequestStatus }
   | { kind: "report"; status: ReportStatus }
-  | { kind: "booking"; status: BookingDisplayStatus };
+  | { kind: "booking"; status: BookingDisplayStatus }
+) & { size?: ChipSize };
 
 /** Status pill with icon + translated text, so color is never the only signal. */
 export function StatusBadge(props: StatusBadgeProps) {
   const { t } = useTranslation();
   const look =
     props.kind === "request" ? REQUEST[props.status] : props.kind === "report" ? REPORT[props.status] : BOOKING[props.status];
-  return <StatusChip tone={look.tone} icon={look.icon} label={t(`status.${props.kind}.${props.status}`)} />;
+  return <StatusChip tone={look.tone} icon={look.icon} label={t(`status.${props.kind}.${props.status}`)} size={props.size} />;
 }

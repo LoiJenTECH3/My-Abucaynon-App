@@ -21,6 +21,7 @@ import { MonthCalendar } from "@/components/ui/MonthCalendar";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { Screen } from "@/components/ui/Screen";
 import { SelectField } from "@/components/ui/SelectField";
+import { HeaderInfo } from "@/components/ui/InfoButton";
 import { PhotoPicker } from "@/features/reports/components/PhotoPicker";
 import type { LocalPhoto } from "@/features/reports/photos";
 import { OpenAllDayNote } from "@/features/services/components/OpenAllDayNote";
@@ -88,6 +89,7 @@ export function NewLostFoundScreen() {
 
   return (
     <Screen edges={[]} contentStyle={{ gap: spacing.lg }}>
+      <HeaderInfo title={t("lostFound.newTitle")} body={t("lostFound.form.privacyNote")} />
       <OpenAllDayNote bodyKey="lostFound.openAllDayBody" />
 
       <Controller
@@ -235,9 +237,6 @@ export function NewLostFoundScreen() {
           disabled={busy}
           onPress={() => void onSubmit()}
         />
-        <Text style={[typography.caption, { color: colors["text-secondary"], textAlign: "center" }]}>
-          {t("lostFound.form.privacyNote")}
-        </Text>
       </View>
     </Screen>
   );

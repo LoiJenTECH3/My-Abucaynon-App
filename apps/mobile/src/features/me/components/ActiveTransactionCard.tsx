@@ -52,27 +52,31 @@ export function ActiveTransactionCard({ item }: { item: ActiveItem }) {
             ? router.push({ pathname: "/services/requests/[id]", params: { id: item.id } })
             : router.push({ pathname: "/services/bookings/[id]", params: { id: item.id } })
       }
-      style={{ flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.md }}
+      style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm + 4, paddingVertical: spacing.sm + 2, paddingHorizontal: spacing.md }}
     >
-      <IconTile icon={Icon} color={look.color} tint={look.tint} size={48} />
-      <View style={{ flex: 1, gap: 4 }}>
-        {item.referenceNo ? (
-          <Text style={[typography.label, { color: colors.navy }]}>{item.referenceNo}</Text>
-        ) : null}
-        <Text style={[typography.body, { color: colors["text-primary"] }]}>{title}</Text>
-        <Text style={[typography.caption, { color: colors["text-secondary"] }]}>{dateLabel}</Text>
-        {item.kind === "request" ? (
-          <StatusBadge kind="request" status={item.status} />
-        ) : item.kind === "report" ? (
-          <StatusBadge kind="report" status={item.status} />
-        ) : (
-          <StatusBadge kind="booking" status={bookingDisplayStatus(item.status, item.paid)} />
-        )}
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 2, marginTop: 2 }}>
-          <Text style={[typography.label, { color: colors.primary }]}>{t("activeItems.viewDetails")}</Text>
-          <ChevronRight size={20} color={colors.primary} />
+      <IconTile icon={Icon} color={look.color} tint={look.tint} size={44} />
+      {/* Two lines: what it is, then its status and date. The reference number and
+          "View details" stay in the spoken label; the arrow shows it opens. */}
+      <View style={{ flex: 1, minWidth: 0, gap: spacing.xs }}>
+        <Text numberOfLines={1} style={[typography.label, { fontSize: 16, lineHeight: 21, color: colors.navy }]}>
+          {title}
+        </Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
+          <View style={{ flexShrink: 1 }}>
+            {item.kind === "request" ? (
+              <StatusBadge kind="request" status={item.status} size="sm" />
+            ) : item.kind === "report" ? (
+              <StatusBadge kind="report" status={item.status} size="sm" />
+            ) : (
+              <StatusBadge kind="booking" status={bookingDisplayStatus(item.status, item.paid)} size="sm" />
+            )}
+          </View>
+          <Text numberOfLines={1} style={[typography.caption, { fontSize: 13, lineHeight: 18, color: colors["text-secondary"], flexShrink: 0 }]}>
+            {formatDate(item.date)}
+          </Text>
         </View>
       </View>
+      <ChevronRight size={22} color={colors.primary} />
     </PressableCard>
   );
 }

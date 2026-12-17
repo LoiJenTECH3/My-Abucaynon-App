@@ -17,33 +17,50 @@ function greetingKey(hour: number) {
   return "home.greeting.evening";
 }
 
-/** "Magandang umaga, Juan!" + full name + verification badge. Opens the Profile tab. */
+/**
+ * Home's account tile: avatar, a short greeting ("Good morning"), the name on
+ * its own line (shrinks to fit); under them, across the whole tile, the role
+ * and verification chips side by side with their full wording. Opens the Profile tab.
+ */
 export function GreetingCard({ me, onPress }: { me: Me; onPress: () => void }) {
   const { t } = useTranslation();
   const p = me.profile;
-  const firstName = p?.firstName ?? "";
   const fullName = p ? [p.firstName, p.middleName, p.lastName, p.suffix].filter(Boolean).join(" ") : (me.email ?? "");
-  const greeting = t(greetingKey(manilaHour()), { name: firstName || t("home.greeting.fallbackName") });
+  // The tile shows first and last name (no middle name) so it fits; the spoken label has the full name.
+  const shownName = p ? [p.firstName, p.lastName, p.suffix].filter(Boolean).join(" ") : (me.email ?? t("home.greeting.fallbackName"));
+  const key = greetingKey(manilaHour());
+  const greeting = t(key, { name: p?.firstName || t("home.greeting.fallbackName") });
 
   return (
     <PressableCard
-      accessibilityLabel={`${greeting} ${fullName}. ${me.role === "resident" ? "" : `${t(`roles.${me.role}`)}. `}${t(`verification.${verificationState(me)}`)}`}
+      accessibilityLabel={`${greeting} ${fullName}. ${t(`roles.${me.role}`)}. ${t(`verification.${verificationState(me)}`)}`}
       accessibilityHint={t("home.openProfile")}
       onPress={onPress}
-      style={{ flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.md }}
+      style={{ gap: spacing.sm, paddingVertical: spacing.sm + 2, paddingHorizontal: spacing.md }}
     >
-      <Avatar initials={initialsFrom(fullName, me.email ?? "")} size={56} />
-      <View style={{ flex: 1, gap: spacing.xs }}>
-        <Text style={[typography.sectionTitle, { color: colors.navy }]}>{greeting}</Text>
-        <Text style={[typography.body, { color: colors["text-primary"] }]} numberOfLines={2}>
-          {fullName}
-        </Text>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.xs }}>
-          <RoleBadge role={me.role} size="sm" />
-          <VerificationBadge state={verificationState(me)} size="sm" />
+      <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm + 4 }}>
+        <Avatar initials={initialsFrom(fullName, me.email ?? "")} size={44} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text numberOfLines={1} style={[typography.label, { fontSize: 13, lineHeight: 17, color: colors["text-secondary"] }]}>
+            {t(key.replace("greeting.", "greeting.short."))}
+          </Text>
+          <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.7}
+            style={[typography.sectionTitle, { fontSize: 18, lineHeight: 23, color: colors.navy }]}
+          >
+            {shownName}
+          </Text>
         </View>
+        <ChevronRight size={24} color={colors["text-secondary"]} />
       </View>
-      <ChevronRight size={24} color={colors["text-secondary"]} />
+      {/* Full tile width, so both chips show their whole wording side by side. Only with
+          very large system text does the second chip move to a new line (never cut off). */}
+      <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.xs }}>
+        <RoleBadge role={me.role} size="sm" />
+        <VerificationBadge state={verificationState(me)} size="sm" />
+      </View>
     </PressableCard>
   );
 }

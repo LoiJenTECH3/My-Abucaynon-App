@@ -19,6 +19,7 @@ import { Screen } from "@/components/ui/Screen";
 import { SelectField } from "@/components/ui/SelectField";
 import { SwitchRow } from "@/components/ui/SwitchRow";
 import { ErrorState, LoadingState } from "@/components/ui/StateViews";
+import { HeaderInfo } from "@/components/ui/InfoButton";
 import { useMe, usePuroks } from "@/features/me/api";
 import { ApiError, errorMessageKey } from "@/lib/api";
 import { colors, radii, spacing, typography } from "@/theme";
@@ -108,7 +109,10 @@ export function NewReportScreen() {
 
   return (
     <Screen edges={[]} contentStyle={{ gap: spacing.lg }}>
-      <Text style={[typography.body, { color: colors["text-primary"] }]}>{t("reports.form.intro")}</Text>
+      <HeaderInfo
+        title={t("reports.newTitle")}
+        body={`${t("reports.form.intro")}\n\n${t("reports.form.dailyLimitNote", { limit: REPORT_RULES.dailyLimit })}`}
+      />
 
       <Controller
         control={control}
@@ -235,9 +239,6 @@ export function NewReportScreen() {
           disabled={busy}
           onPress={() => void onSubmit()}
         />
-        <Text style={[typography.caption, { color: colors["text-secondary"], textAlign: "center" }]}>
-          {t("reports.form.dailyLimitNote", { limit: REPORT_RULES.dailyLimit })}
-        </Text>
       </View>
     </Screen>
   );

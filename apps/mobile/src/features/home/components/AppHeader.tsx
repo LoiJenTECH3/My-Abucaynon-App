@@ -1,5 +1,6 @@
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 
@@ -22,9 +23,27 @@ const BELL_SPACE = 52 + spacing.xs;
  * left in a white-and-gold ring, the app name and tagline beside it, and a
  * frosted bell in the top-right corner. Short enough that the greeting and all
  * six Services still fit on one phone screen.
+ * The staff web reuses it with its own `title`, `subtitle` and `right` content
+ * (e.g. the hall's open/closed chip), so both areas share one look.
  */
-export function AppHeader({ unread, onBellPress }: { unread: number; onBellPress: () => void }) {
+export function AppHeader({
+  unread,
+  onBellPress,
+  title,
+  subtitle,
+  right,
+  slim = false,
+}: {
+  unread: number;
+  onBellPress: () => void;
+  title?: string;
+  subtitle?: string;
+  right?: ReactNode;
+  /** Shorter banner (smaller seal, one-line subtitle) for tab pages other than Home. */
+  slim?: boolean;
+}) {
   const { t } = useTranslation();
+  const seal = slim ? 52 : SEAL;
 
   return (
     <View style={[{ borderRadius: RADIUS }, cardShadow, { elevation: 6 }]}>
@@ -37,9 +56,9 @@ export function AppHeader({ unread, onBellPress }: { unread: number; onBellPress
           overflow: "hidden",
           flexDirection: "row",
           alignItems: "center",
-          gap: spacing.md,
-          padding: spacing.sm + 6,
-          paddingBottom: spacing.sm + 10,
+          gap: slim ? spacing.sm + 4 : spacing.md,
+          padding: slim ? spacing.sm + 2 : spacing.sm + 6,
+          paddingBottom: slim ? spacing.sm + 6 : spacing.sm + 10,
         }}
       >
         {/* Decoration only: a glossy top sheen, two soft rings and a gold bottom edge. */}
@@ -93,29 +112,33 @@ export function AppHeader({ unread, onBellPress }: { unread: number; onBellPress
           <View style={{ padding: 4, borderRadius: 999, backgroundColor: "#FFFFFF" }}>
             <Image
               source={authImages.logo}
-              style={{ width: SEAL, height: SEAL }}
+              style={{ width: seal, height: seal }}
               contentFit="contain"
               accessibilityLabel={t("splash.logoLabel")}
             />
           </View>
         </View>
 
-        <View style={{ flex: 1, gap: spacing.xs + 2, paddingRight: BELL_SPACE }}>
+        <View style={{ flex: 1, gap: slim ? spacing.xs : spacing.xs + 2, paddingRight: right ? 0 : BELL_SPACE }}>
           <Text
             accessibilityRole="header"
             numberOfLines={1}
             adjustsFontSizeToFit
             minimumFontScale={0.75}
-            style={{ fontFamily: fontFamily.poppinsBold, fontSize: 22, lineHeight: 29, color: "#FFFFFF" }}
+            style={{ fontFamily: fontFamily.poppinsBold, fontSize: slim ? 20 : 22, lineHeight: slim ? 26 : 29, color: "#FFFFFF" }}
           >
-            {t("common.appName")}
+            {title ?? t("common.appName")}
           </Text>
           {/* Short gold rule between the name and the tagline. */}
           <View style={{ width: 36, height: 3, borderRadius: 2, backgroundColor: colors.accent }} />
-          <Text style={{ fontFamily: fontFamily.interMedium, fontSize: 15, lineHeight: 20, color: "#E3EDFF" }}>
-            {t("home.tagline")}
+          <Text
+            numberOfLines={slim ? 1 : undefined}
+            style={{ fontFamily: fontFamily.interMedium, fontSize: slim ? 14 : 15, lineHeight: slim ? 19 : 20, color: "#E3EDFF" }}
+          >
+            {subtitle ?? t("home.tagline")}
           </Text>
         </View>
+        {right ? <View style={{ marginRight: BELL_SPACE }}>{right}</View> : null}
 
         {/* Bell pinned to the top-right corner. */}
         <View style={{ position: "absolute", top: spacing.sm + 2, right: spacing.sm + 2 }}>

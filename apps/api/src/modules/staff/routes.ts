@@ -2,6 +2,8 @@ import { bookings, documentRequests, profiles, reports, users, type Database } f
 import {
   STAFF_PERMISSIONS,
   announcementInputSchema,
+  bookingActionSchema,
+  courtBlockCreateSchema,
   courtMonthQuerySchema,
   pageQuerySchema,
   requestTransitionSchema,
@@ -25,7 +27,16 @@ import type { PhotoStorage } from "../../lib/storage";
 import { parse } from "../../lib/validate";
 import { currentUser, requireAnyPermission, requirePermission } from "../../middleware/auth";
 import { announcementUploadAuth, createAnnouncement, deleteAnnouncement, updateAnnouncement } from "../announcements/manage";
-import { courtMonth, listBorrowers, staffCourtDay, staffInventoryDay } from "../bookings/service";
+import {
+  courtMonth,
+  createCourtBlock,
+  deleteCourtBlock,
+  listBorrowers,
+  listPendingBookings,
+  processBooking,
+  staffCourtDay,
+  staffInventoryDay,
+} from "../bookings/service";
 import { getForStaff, listQueue, processRequest, requestTurnaround } from "../requests/service";
 import { getResident, listResidents, verifyResident } from "./residents";
 
@@ -126,7 +137,7 @@ export function staffRoutes(db: Database, storage: PhotoStorage) {
     res.status(204).end();
   });
 
-  // ── Bookings monitoring (view only; Sprint 9 adds the actions) ──
+  // ── Bookings monitoring ──
   router.get("/bookings/court", requirePermission("bookings.process"), async (req, res) => {
     res.json(await staffCourtDay(db, parse(staffBookingsDayQuerySchema, req.query).date));
   });
@@ -143,6 +154,33 @@ export function staffRoutes(db: Database, storage: PhotoStorage) {
   router.get("/bookings/borrowers", requireAnyPermission(["bookings.process", "inventory.manage"]), async (req, res) => {
     const { cursor, limit } = parse(pageQuerySchema, req.query);
     res.json(await listBorrowers(db, cursor, limit));
+  });
+
+  // ── Court blocks (Sprint 9): close hours for events or maintenance ──
+  router.post("/bookings/court/blocks", requirePermission("bookings.process"), async (req, res) => {
+    const key = idempotencyKey(req);
+    const user = currentUser(req);
+    const result = await createCourtBlock(db, { id: user.id, ip: req.ip }, parse(courtBlockCreateSchema, req.body), key);
+    res.status(result.created ? 201 : 200).json({ id: result.id });
+  });
+
+  router.delete("/bookings/court/blocks/:id", requirePermission("bookings.process"), async (req, res) => {
+    const user = currentUser(req);
+    await deleteCourtBlock(db, { id: user.id, ip: req.ip }, routeId(req.params.id));
+    res.status(204).end();
+  });
+
+  // ── Booking approvals (Sprint 9): the Pending queue and staff decisions ──
+  router.get("/bookings/pending", requirePermission("bookings.process"), async (req, res) => {
+    const { cursor, limit } = parse(pageQuerySchema, req.query);
+    res.json(await listPendingBookings(db, cursor, limit));
+  });
+
+  router.post("/bookings/:id/action", requirePermission("bookings.process"), async (req, res) => {
+    const user = currentUser(req);
+    await processBooking(db, { id: user.id, ip: req.ip }, routeId(req.params.id), parse(bookingActionSchema, req.body));
+    requestPushDispatch();
+    res.status(204).end();
   });
 
   // ── Document requests (Sprint 5) ──

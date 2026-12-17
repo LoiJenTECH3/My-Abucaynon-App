@@ -82,10 +82,7 @@ export function PhotoPicker({
 
   return (
     <View style={{ gap: spacing.sm }}>
-      <SectionHeader title={t("reports.photos.title")} />
-      <Text style={[typography.caption, { color: colors["text-secondary"] }]}>
-        {hint ?? t("reports.photos.hint", { max })}
-      </Text>
+      <SectionHeader title={t("reports.photos.title")} info={hint ?? t("reports.photos.hint", { max })} />
 
       {photos.length > 0 || preparing ? (
         <View style={{ flexDirection: "row", gap: spacing.sm, flexWrap: "wrap" }}>

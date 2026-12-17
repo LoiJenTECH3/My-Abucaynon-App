@@ -39,7 +39,6 @@ export function VerificationBanner() {
       </View>
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={[typography.label, { color: colors.warning, fontSize: 16 }]}>{t("verifyHall.bannerTitle")}</Text>
-        <Text style={[typography.caption, { color: colors["text-primary"] }]}>{t("verifyHall.bannerBody")}</Text>
         <Text style={[typography.label, { color: colors.link, marginTop: spacing.xs }]}>{t("verifyHall.seeHours")}</Text>
       </View>
     </Pressable>
