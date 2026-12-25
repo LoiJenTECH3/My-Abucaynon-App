@@ -1,0 +1,88 @@
+# Maestro flow 3 (PLAN.md Sprint 7): a verified resident files a report.
+# Services → Report a Problem → category, description, purok → Send → "Report sent!" on the report.
+# Photos and the map pin are optional and skipped, so no permission prompts appear.
+appId: ${APP_ID}
+name: "Flow 3: file a report"
+tags:
+  - reports
+  - flow-3
+env:
+  APP_ID: com.loijentech.myabucaynon
+  REPORT_TEXT: "Maestro flow 3: garbage piled up beside the chapel."
+  DEV_SERVER_URL: ""
+---
+- launchApp
+# Development build only: DEV_SERVER_URL (URL-encoded Metro URL) opens the bundle and skips the dev launcher.
+- runFlow:
+    when:
+      true: ${DEV_SERVER_URL != ''}
+    commands:
+      - openLink: "myabucaynonapp://?__expo_url=${DEV_SERVER_URL}&__expo_disable_onboarding=1&__expo_disable_auto_launch=1"
+- waitForAnimationToEnd
+# Development build: the dev menu opens over the app on first load. Close it.
+- runFlow:
+    when:
+      visible: "Copy system info"
+    commands:
+      - tapOn: "Close"
+      - waitForAnimationToEnd
+# Signed out? The Welcome button can sit below the fold on short screens, so scroll to it.
+- runFlow:
+    when:
+      visible: "Welcome to"
+    commands:
+      - scrollUntilVisible:
+          element:
+            id: welcome-get-started
+          direction: DOWN
+      - tapOn:
+          id: welcome-get-started
+      - extendedWaitUntil:
+          visible:
+            id: sign-in-email
+          timeout: 15000
+- runFlow:
+    when:
+      visible:
+        id: sign-in-email
+    file: subflows/sign-in.yaml
+
+- extendedWaitUntil:
+    visible: "Services"
+    timeout: 30000
+- tapOn: "Services"
+- tapOn: "Report a Problem"
+
+- extendedWaitUntil:
+    visible:
+      id: report-category-garbage
+    timeout: 15000
+- tapOn:
+    id: report-category-garbage
+- tapOn:
+    id: report-description
+- inputText: ${REPORT_TEXT}
+# Tap the field's label to close the keyboard (hideKeyboard fails on iOS).
+- tapOn: "Describe what happened"
+- scrollUntilVisible:
+    element:
+      id: report-purok
+    direction: DOWN
+- tapOn:
+    id: report-purok
+- tapOn:
+    id: report-purok-4
+- scrollUntilVisible:
+    element:
+      id: report-submit
+    direction: DOWN
+- tapOn:
+    id: report-submit
+
+# The app opens the new report with the success banner.
+- extendedWaitUntil:
+    visible:
+      id: report-sent
+    timeout: 30000
+- assertVisible: "Garbage"
+- assertVisible: "Received"

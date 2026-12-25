@@ -1,0 +1,21 @@
+# Signs in with the test resident's email + password. Run from the Welcome or Sign-in screen.
+# MAESTRO_EMAIL / MAESTRO_PASSWORD come from your shell or `-e` (never commit them).
+appId: ${APP_ID}
+---
+- runFlow:
+    when:
+      visible:
+        id: welcome-get-started
+    commands:
+      - tapOn:
+          id: welcome-get-started
+- tapOn:
+    id: sign-in-email
+- inputText: ${MAESTRO_EMAIL}
+- tapOn:
+    id: sign-in-password
+- inputText: ${MAESTRO_PASSWORD}
+# hideKeyboard fails on iOS here; tapping plain text closes it (the screen uses keyboardShouldPersistTaps="handled").
+- tapOn: "My Abucaynon App"
+- tapOn:
+    id: sign-in-submit
