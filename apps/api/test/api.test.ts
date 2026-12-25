@@ -233,7 +233,7 @@ describe.skipIf(!enabled)("API against Postgres", () => {
     expect(resident.status).toBe(403);
     expect(apiErrorSchema.parse(resident.body).error.code).toBe("FORBIDDEN");
 
-    // Tanod is a staff-type role but holds none of the queue permissions.
+    // Tanod is a staff-type role: only its own assigned reports are counted.
     const tanodId = ctx.newClerkId();
     await promote(tanodId, "tanod");
     const tanod = await as(tanodId).get("/v1/staff/summary");
@@ -241,6 +241,7 @@ describe.skipIf(!enabled)("API against Postgres", () => {
     expect(tanod.body).toEqual({
       requestsPending: null,
       reportsUnassigned: null,
+      reportsAssignedToMe: 0,
       bookingsPending: null,
       residentsToVerify: null,
     });
@@ -250,7 +251,10 @@ describe.skipIf(!enabled)("API against Postgres", () => {
     const staff = await as(staffId).get("/v1/staff/summary");
     expect(staff.status).toBe(200);
     const summary = staffSummarySchema.parse(staff.body);
-    for (const value of Object.values(summary)) expect(typeof value).toBe("number");
+    // Staff don't hold reports.handle_assigned: they assign reports, they aren't assigned them.
+    const { reportsAssignedToMe, ...queues } = summary;
+    expect(reportsAssignedToMe).toBeNull();
+    for (const value of Object.values(queues)) expect(typeof value).toBe("number");
 
     const me = meSchema.parse((await as(staffId).get("/v1/me")).body);
     expect(me.isStaff).toBe(true);

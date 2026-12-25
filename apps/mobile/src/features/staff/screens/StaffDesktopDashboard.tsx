@@ -1,42 +1,43 @@
-import { REQUEST_RULES, bookingDisplayStatus, hallSessionAt, type StaffRequestItem } from "@abucaynon/shared";
+import { REQUEST_RULES, bookingDisplayStatus, type StaffRequestItem } from "@abucaynon/shared";
 import { router, type Href } from "expo-router";
 import {
   ArrowRight,
   CalendarDays,
   ChevronRight,
   Clock,
-  DoorClosed,
-  DoorOpen,
   FileText,
   Megaphone,
   Plus,
   Search,
   ShieldCheck,
   UserCheck,
+  UsersRound,
   type LucideIcon,
 } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { Platform, Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
 
-import { NotificationBadge } from "@/components/ui/NotificationBadge";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/StateViews";
 import { StatusBadge } from "@/components/ui/StatusBadge";
-import { StatusChip } from "@/components/ui/StatusChip";
+import { HallStatus } from "@/components/ui/HallStatus";
 import { useAnnouncements } from "@/features/announcements/api";
 import { formatDay, formatTimeRange, manilaDay } from "@/features/bookings/format";
 import { useCan, useMe } from "@/features/me/api";
-import { useUnreadCount } from "@/features/notifications/api";
 import { errorMessageKey } from "@/lib/api";
+import { DESKTOP_WIDTH } from "@/lib/layout";
 import { formatDate, manilaHour } from "@/lib/format";
 import { useRefreshOnFocus } from "@/lib/useRefreshOnFocus";
 import { colors, radii, spacing, typography } from "@/theme";
+import { bevelBorder, cardShadow } from "@/theme/elevation";
 
+import { DesktopPageShell } from "@/components/navigation/DesktopPageShell";
 import { useRequestTurnaround, useStaffCourtDay, useStaffInventoryDay, useStaffRequests, useStaffSummary } from "../api";
 import { QUEUES, QUEUE_LINKS } from "../queues";
 import { useWaitingLabel } from "./StaffRequestsScreen";
+import { BookingApprovals } from "./BookingApprovals";
 
-/** At this width (the hall desktop) staff web gets the sidebar and this dashboard. */
-export const DESKTOP_WIDTH = 1024;
+// Re-exported: staff screens import it from here.
+export { DESKTOP_WIDTH };
 
 /** Widest the staff desktop content gets. */
 export const DESKTOP_MAX_WIDTH = 1280;
@@ -53,16 +54,17 @@ export const gridCell = { flex: 1, maxWidth: "50%" } as const;
 /** How many of the oldest open requests the dashboard table shows. */
 const QUEUE_PREVIEW = 6;
 
+/** A white raised panel, the same depth as the resident Home's cards. */
 const card = {
   backgroundColor: colors.background,
   borderRadius: radii.lg,
-  borderWidth: 1,
-  borderColor: colors.border,
   padding: spacing.lg,
+  ...bevelBorder,
+  ...cardShadow,
 } as const;
 
 /** Table columns: flex weights shared by the header and every row. */
-const COLUMNS = [
+export const COLUMNS = [
   { key: "ref", flex: 1.4 },
   { key: "request", flex: 1.4 },
   { key: "resident", flex: 1.6 },
@@ -137,13 +139,14 @@ function PanelHeader({ title, link, href }: { title: string; link?: string; href
   );
 }
 
-function QueueRow({ request }: { request: StaffRequestItem }) {
+/** One request as a table row; `first` drops the divider above it. */
+export function QueueRow({ request, first = false }: { request: StaffRequestItem; first?: boolean }) {
   const { t } = useTranslation();
   const waiting = useWaitingLabel()(request.createdAt);
   const document = t(`documents.${request.documentCode}`);
   const cell = (i: number) => ({ flex: COLUMNS[i]!.flex, paddingRight: spacing.sm });
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", minHeight: 56, borderTopWidth: 1, borderTopColor: colors.border }}>
+    <View style={{ flexDirection: "row", alignItems: "center", minHeight: 56, borderTopWidth: first ? 0 : 1, borderTopColor: colors.border }}>
       <Text style={[typography.label, cell(0), { color: colors.primary }]}>{request.referenceNo}</Text>
       <Text style={[typography.caption, cell(1), { color: colors["text-primary"] }]}>{document}</Text>
       <Text style={[typography.caption, cell(2), { color: colors["text-primary"] }]} numberOfLines={1}>
@@ -175,6 +178,20 @@ function QueueRow({ request }: { request: StaffRequestItem }) {
   );
 }
 
+/** The requests table's column titles. */
+export function TableHeader() {
+  const { t } = useTranslation();
+  return (
+    <View style={{ flexDirection: "row", paddingBottom: spacing.sm }}>
+      {COLUMNS.map((c) => (
+        <Text key={c.key} style={[typography.caption, { flex: c.flex, color: colors["text-secondary"] }]}>
+          {t(`staff.web.columns.${c.key}`)}
+        </Text>
+      ))}
+    </View>
+  );
+}
+
 /** The oldest open requests, the same query (and cache) as the Requests tab's default view. */
 function RequestsQueue() {
   const { t } = useTranslation();
@@ -194,13 +211,7 @@ function RequestsQueue() {
         <EmptyState icon={FileText} title={t("staff.requests.emptyTitle")} />
       ) : (
         <View>
-          <View style={{ flexDirection: "row", paddingBottom: spacing.sm }}>
-            {COLUMNS.map((c) => (
-              <Text key={c.key} style={[typography.caption, { flex: c.flex, color: colors["text-secondary"] }]}>
-                {t(`staff.web.columns.${c.key}`)}
-              </Text>
-            ))}
-          </View>
+          <TableHeader />
           {rows.map((r) => (
             <QueueRow key={r.id} request={r} />
           ))}
@@ -289,48 +300,12 @@ function TurnaroundChart() {
   );
 }
 
-/** "5:00 PM" from the hall's 24h "17:00". */
-function hallTime(hhmm: string): string {
-  const [h = 0, m = 0] = hhmm.split(":").map(Number);
-  return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
-}
-
 function greetingKey(hour: number) {
   if (hour < 12) return "home.greeting.morning";
   if (hour < 18) return "home.greeting.afternoon";
   return "home.greeting.evening";
 }
 
-/** Greeting, today's date and whether the hall is open right now (staff answer that all day). */
-function DashboardHeader() {
-  const { t } = useTranslation();
-  const me = useMe().data;
-  const unread = useUnreadCount();
-  const now = new Date();
-  const session = hallSessionAt(now);
-  const name = me?.profile?.firstName || t("home.greeting.fallbackName");
-  return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.md, flexWrap: "wrap" }}>
-      <View style={{ flex: 1, minWidth: 320, gap: spacing.xs }}>
-        <Text accessibilityRole="header" style={[typography.title, { color: colors.navy }]}>
-          {t(greetingKey(manilaHour(now)), { name })}
-        </Text>
-        <Text style={[typography.body, { color: colors["text-secondary"] }]}>
-          {t("staff.web.dashboardTitle")} · {formatDate(now.toISOString())}
-        </Text>
-      </View>
-      <View style={{ alignItems: "flex-end", gap: spacing.xs }}>
-        <StatusChip
-          tone={session ? "success" : "neutral"}
-          icon={session ? DoorOpen : DoorClosed}
-          label={session ? t("staff.web.hallOpen", { time: hallTime(session.close) }) : t("staff.web.hallClosed")}
-        />
-        <Text style={[typography.caption, { color: colors["text-secondary"] }]}>{t("staff.web.hallHours")}</Text>
-      </View>
-      <NotificationBadge count={unread.data?.count ?? 0} onPress={() => router.push("/notifications")} />
-    </View>
-  );
-}
 
 /** One quick-action tile: icon + text, opens a screen. */
 function ActionTile({ icon: Icon, label, href, primary }: { icon: LucideIcon; label: string; href: Href; primary?: boolean }) {
@@ -375,6 +350,7 @@ function QuickActions() {
       href: { pathname: "/residents", params: { verified: "false" } },
     },
     useCan("bookings.process") && { icon: CalendarDays, label: t("staff.web.actions.courtSchedule"), href: "/bookings" },
+    useCan("committees.manage") && { icon: UsersRound, label: t("staff.committees.title"), href: "/staff/committees" },
   ].filter((a) => a !== false) as { icon: LucideIcon; label: string; href: Href; primary?: boolean }[];
   if (actions.length === 0) return null;
   return (
@@ -392,6 +368,23 @@ function QuickActions() {
 }
 
 /** Today's court bookings and blocks, compact: time, who, status. */
+const APPROVALS_PREVIEW = 5;
+
+/** Bookings waiting for staff: mark paid, approve or reject without leaving the dashboard. */
+function AwaitingApproval({ count }: { count: number }) {
+  const { t } = useTranslation();
+  return (
+    <View style={[card, { gap: spacing.md }]}>
+      <PanelHeader
+        title={t("staff.web.awaitingApproval", { count })}
+        link={t("staff.web.openApprovals")}
+        href={{ pathname: "/bookings", params: { view: "approvals" } }}
+      />
+      <BookingApprovals wide limit={APPROVALS_PREVIEW} />
+    </View>
+  );
+}
+
 function TodayCourt({ today }: { today: string }) {
   const { t } = useTranslation();
   const day = useStaffCourtDay(today);
@@ -528,43 +521,54 @@ export function StaffDesktopDashboard() {
   const canManageAnnouncements = useCan("announcements.manage");
   useRefreshOnFocus(summary.refetch);
   const today = manilaDay(new Date());
+  const me = useMe().data;
+  const now = new Date();
+  const greeting = t(greetingKey(manilaHour(now)), { name: me?.profile?.firstName || t("home.greeting.fallbackName") });
 
   const visible = summary.data ? QUEUES.filter((q) => summary.data[q.key] !== null) : [];
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: colors.surface }} contentContainerStyle={{ padding: spacing.xl, gap: spacing.lg }}>
-      <View style={{ width: "100%", maxWidth: DESKTOP_MAX_WIDTH, alignSelf: "center", gap: spacing.lg }}>
-        <DashboardHeader />
+    <DesktopPageShell clock
+      title={greeting}
+      subtitle={t("staff.web.dashboardTitle")}
+      right={<HallStatus onDark />}
+    >
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: spacing.xl, paddingTop: spacing.md, gap: spacing.lg }}>
+        <View style={{ width: "100%", maxWidth: DESKTOP_MAX_WIDTH, alignSelf: "center", gap: spacing.lg }}>
 
-        {summary.isPending ? (
-          <LoadingState />
-        ) : summary.isError ? (
-          <ErrorState messageKey={errorMessageKey(summary.error)} onRetry={() => void summary.refetch()} />
-        ) : visible.length === 0 ? (
-          <EmptyState icon={ShieldCheck} title={t("staff.noQueuesTitle")} body={t("staff.noQueuesBody")} />
-        ) : (
-          <>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.md }}>
-              {visible.map((q) => (
-                <StatCard key={q.key} queue={q} label={t(`staff.queues.${q.key}`)} count={summary.data[q.key] ?? 0} />
-              ))}
-            </View>
-            <QuickActions />
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.md, alignItems: "flex-start" }}>
-              <View style={{ flex: 2, minWidth: 560, gap: spacing.md }}>
-                {/* requestsPending is null when the role lacks requests.process, so the queue would 403. */}
-                {summary.data.requestsPending !== null ? <RequestsQueue /> : null}
-                {canBookings ? <TodayCourt today={today} /> : null}
+          {summary.isPending ? (
+            <LoadingState />
+          ) : summary.isError ? (
+            <ErrorState messageKey={errorMessageKey(summary.error)} onRetry={() => void summary.refetch()} />
+          ) : visible.length === 0 ? (
+            <EmptyState icon={ShieldCheck} title={t("staff.noQueuesTitle")} body={t("staff.noQueuesBody")} />
+          ) : (
+            <>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.md }}>
+                {visible.map((q) => (
+                  <StatCard key={q.key} queue={q} label={t(`staff.queues.${q.key}`)} count={summary.data[q.key] ?? 0} />
+                ))}
               </View>
-              <View style={{ flex: 1, minWidth: 320, gap: spacing.md }}>
-                {canViewAnalytics ? <TurnaroundChart /> : null}
-                {canBookings || canInventory ? <StockToday today={today} /> : null}
-                <LatestAnnouncements canManage={canManageAnnouncements} />
+              <QuickActions />
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.md, alignItems: "flex-start" }}>
+                <View style={{ flex: 2, minWidth: 560, gap: spacing.md }}>
+                  {/* requestsPending is null when the role lacks requests.process, so the queue would 403. */}
+                  {summary.data.requestsPending !== null ? <RequestsQueue /> : null}
+                  {canBookings && summary.data.bookingsPending !== null ? (
+                    <AwaitingApproval count={summary.data.bookingsPending} />
+                  ) : null}
+                  {canBookings ? <TodayCourt today={today} /> : null}
+                </View>
+                <View style={{ flex: 1, minWidth: 320, gap: spacing.md }}>
+                  {canViewAnalytics ? <TurnaroundChart /> : null}
+                  {canBookings || canInventory ? <StockToday today={today} /> : null}
+                  <LatestAnnouncements canManage={canManageAnnouncements} />
+                </View>
               </View>
-            </View>
-          </>
-        )}
-      </View>
-    </ScrollView>
+            </>
+          )}
+        </View>
+      </ScrollView>
+    </DesktopPageShell>
   );
 }

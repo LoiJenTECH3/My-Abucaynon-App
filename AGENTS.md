@@ -100,6 +100,7 @@ This project **always** uses native tabs. **JavaScript tabs are not allowed anyw
 - Long lists inside a tab: set `disableTransparentOnScrollEdge` if the bar looks transparent over a `FlatList`.
 - **Web (hall desktop export):** use the NativeTabs web fallback. Don't add a `_layout.web.tsx` with JS or headless tabs unless the user approves it.
   - Approved exception (2026-12-15): `(staff)/_layout.web.tsx` uses Expo Router headless tabs (`expo-router/ui`) as a sidebar at ≥1024px and a bottom bar below. Phones still use the NativeTabs in `(staff)/_layout.tsx`; keep both tab sets identical.
+  - Approved exception (2026-12-16): `(tabs)/_layout.web.tsx` (the resident app) does the same, with the left sidebar on web. Phones still use the NativeTabs in `(tabs)/_layout.tsx`; keep both tab sets identical. Both web layouts share `components/navigation/WebTabsShell.tsx`.
 - Use badges (`NativeTabs.Trigger.Badge`) for counts such as unread notifications, kept short like "9+".
 
 Docs: https://docs.expo.dev/router/advanced/native-tabs/
@@ -152,6 +153,7 @@ Docs: https://docs.expo.dev/router/advanced/native-tabs/
   - Respect system font scaling; minimum 48dp tap targets; WCAG AA contrast.
   - Every pressable has `accessibilityRole` and an `accessibilityLabel` from an i18n key.
   - Icons are always paired with text.
+  - Less-text UI (approved 2026-12-16): buttons, tabs and cards keep a short text label, but intros, hints and helper notes go behind an "i" (`components/ui/InfoButton.tsx`: `InfoButton`, `HeaderInfo`, `SectionHeader info`, `FormField hint`). Errors, statuses and deadlines stay on screen. Phones and web share one look (sky-blue backdrop, raised beveled cards, the deep-blue seal banner on Home, Services, Notifications and Profile); `MINIMAL` in `theme` only trims phone text and makes the services grid two columns.
 - **Weak connections:** paginated lists, compressed images, ImageKit-sized thumbnails, upload retry, and clear error, empty and loading states on every screen.
 
 ## Expo has changed: do not trust your training data

@@ -1,5 +1,5 @@
 import { router } from "expo-router";
-import { ChevronRight, Hourglass, ShieldCheck, Users, type LucideIcon } from "lucide-react-native";
+import { ChevronRight, Hourglass, ShieldCheck, Users, UsersRound, type LucideIcon } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { Platform, Text, View, useWindowDimensions } from "react-native";
 
@@ -70,6 +70,7 @@ function StaffPhoneHome() {
   const { t } = useTranslation();
   const summary = useStaffSummary();
   const canViewResidents = useCan("residents.view");
+  const canCommittees = useCan("committees.manage");
   useRefreshOnFocus(summary.refetch);
 
   const visible = summary.data ? QUEUES.filter((q) => summary.data[q.key] !== null) : [];
@@ -103,6 +104,9 @@ function StaffPhoneHome() {
 
       {canViewResidents ? (
         <SecondaryButton label={t("staff.residentsOpen")} icon={Users} onPress={() => router.push("/residents")} />
+      ) : null}
+      {canCommittees ? (
+        <SecondaryButton label={t("staff.committees.title")} icon={UsersRound} onPress={() => router.push("/staff/committees")} />
       ) : null}
 
       <View style={{ flexDirection: "row", gap: spacing.sm, padding: spacing.md, borderRadius: radii.md, backgroundColor: colors["info-surface"] }}>

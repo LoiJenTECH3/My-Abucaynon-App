@@ -104,6 +104,7 @@ function RequestDetailView({
       ) : null}
       {sent ? (
         <View
+          testID="request-sent"
           accessibilityRole="alert"
           style={{
             flexDirection: "row",

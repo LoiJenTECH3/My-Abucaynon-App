@@ -18,7 +18,8 @@ import { useCan } from "@/features/me/api";
 import { OpenAllDayNote } from "@/features/services/components/OpenAllDayNote";
 import { useProtectedAction } from "@/features/services/useProtectedAction";
 import { useRefreshOnFocus } from "@/lib/useRefreshOnFocus";
-import { colors, spacing, typography } from "@/theme";
+import { colors, MINIMAL, spacing, typography } from "@/theme";
+import { HeaderInfo } from "@/components/ui/InfoButton";
 
 import { useMyBookings } from "../api";
 import { BookingCard } from "../components/BookingCard";
@@ -43,9 +44,10 @@ function OptionCard({
       style={{ flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.md }}
     >
       <IconTile icon={Icon} color="#00695C" tint="#E0F2F1" size={56} />
+      {/* Phones keep just the title; the rules stay in the spoken label and on the next screen. */}
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={[typography.sectionTitle, { color: colors.navy }]}>{title}</Text>
-        <Text style={[typography.caption, { color: colors["text-secondary"] }]}>{body}</Text>
+        {MINIMAL ? null : <Text style={[typography.caption, { color: colors["text-secondary"] }]}>{body}</Text>}
       </View>
       <ChevronRight size={24} color={colors.primary} />
     </PressableCard>
@@ -66,7 +68,7 @@ export function BookingsScreen() {
 
   const header = (
     <View style={{ gap: spacing.md }}>
-      <Text style={[typography.body, { color: colors["text-primary"] }]}>{t("services.bookings.intro")}</Text>
+      <HeaderInfo title={t("services.bookings.title")} body={t("services.bookings.intro")} />
       <OpenAllDayNote bodyKey="bookings.openAllDayBody" />
       <SectionHeader title={t("services.bookings.optionsTitle")} />
       <OptionCard
@@ -87,7 +89,7 @@ export function BookingsScreen() {
         body={t("bookingTerms.linkBody")}
         onPress={() => router.push("/services/bookings/terms")}
       />
-      <SectionHeader title={t("bookings.listTitle")} />
+      <SectionHeader title={t("bookings.listTitle")} info={t(`bookings.groups.${group}Hint`)} />
       <SegmentedControl
         label={t("bookings.listTitle")}
         value={group}
@@ -97,7 +99,6 @@ export function BookingsScreen() {
           { value: "booked", label: t("bookings.groups.booked") },
         ]}
       />
-      <Text style={[typography.caption, { color: colors["text-secondary"] }]}>{t(`bookings.groups.${group}Hint`)}</Text>
     </View>
   );
 

@@ -92,6 +92,41 @@
       "when": 1797373334051,
       "tag": "0012_worried_skullbuster",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797419390609,
+      "tag": "0013_opposite_bulldozer",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797822200646,
+      "tag": "0014_clumsy_jasper_sitwell",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1798111247669,
+      "tag": "0015_tough_harpoon",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1798111513880,
+      "tag": "0016_jittery_marvex",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798111952693,
+      "tag": "0017_rare_nicolaos",
+      "breakpoints": true
     }
   ]
 }

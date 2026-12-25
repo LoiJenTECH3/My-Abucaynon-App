@@ -1,0 +1,31 @@
+# Gets past whatever the app opens on: the dev menu, the Welcome screen, Sign-in.
+# Already signed in? Every step is skipped.
+appId: ${APP_ID}
+---
+# Development build: the dev menu opens over the app on first load. Close it.
+- runFlow:
+    when:
+      visible: "Copy system info"
+    commands:
+      - tapOn: "Close"
+      - waitForAnimationToEnd
+# Signed out? The Welcome button can sit below the fold on short screens, so scroll to it.
+- runFlow:
+    when:
+      visible: "Welcome to"
+    commands:
+      - scrollUntilVisible:
+          element:
+            id: welcome-get-started
+          direction: DOWN
+      - tapOn:
+          id: welcome-get-started
+      - extendedWaitUntil:
+          visible:
+            id: sign-in-email
+          timeout: 15000
+- runFlow:
+    when:
+      visible:
+        id: sign-in-email
+    file: sign-in.yaml

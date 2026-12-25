@@ -1,0 +1,57 @@
+# Maestro flow 2 (PLAN.md Sprint 5): a verified resident requests a Barangay Clearance.
+# Services → Clearances & Certificates → Barangay Clearance → purpose → Send → "Request sent!" with the ABC- reference.
+# The CTC number and attachments are optional and skipped, so no permission prompts appear.
+appId: ${APP_ID}
+name: "Flow 2: request a clearance"
+tags:
+  - requests
+  - flow-2
+env:
+  APP_ID: com.loijentech.myabucaynon
+  DEV_SERVER_URL: ""
+---
+- launchApp
+# Development build only: DEV_SERVER_URL (URL-encoded Metro URL) opens the bundle and skips the dev launcher.
+- runFlow:
+    when:
+      true: ${DEV_SERVER_URL != ''}
+    commands:
+      - openLink: "myabucaynonapp://?__expo_url=${DEV_SERVER_URL}&__expo_disable_onboarding=1&__expo_disable_auto_launch=1"
+- waitForAnimationToEnd
+- runFlow: subflows/signed-in.yaml
+
+- extendedWaitUntil:
+    visible: "Services"
+    timeout: 30000
+- tapOn: "Services"
+- tapOn: "Clearances & Certificates"
+
+- extendedWaitUntil:
+    visible:
+      id: request-doc-barangay_clearance
+    timeout: 15000
+- tapOn:
+    id: request-doc-barangay_clearance
+- scrollUntilVisible:
+    element:
+      id: request-purpose
+    direction: DOWN
+- tapOn:
+    id: request-purpose
+- tapOn:
+    id: request-purpose-employment
+- scrollUntilVisible:
+    element:
+      id: request-submit
+    direction: DOWN
+- tapOn:
+    id: request-submit
+
+# The app opens the new request with the success banner and its reference number.
+- extendedWaitUntil:
+    visible:
+      id: request-sent
+    timeout: 30000
+- assertVisible: ".*ABC-\\d{4}-\\d{6}.*"
+- assertVisible: "Barangay Clearance"
+- assertVisible: "Submitted"

@@ -7,12 +7,13 @@ import {
   type VerifyResidentInput,
 } from "@abucaynon/shared";
 import { useLocalSearchParams } from "expo-router";
-import { CircleCheck, LockKeyhole, ShieldCheck } from "lucide-react-native";
+import { CircleCheck, Flag, LockKeyhole, ShieldCheck } from "lucide-react-native";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 
+import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { ConfirmationDialog } from "@/components/ui/ConfirmationDialog";
 import { FormField } from "@/components/ui/FormField";
@@ -27,22 +28,25 @@ import { errorMessageKey } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { colors, radii, spacing, typography } from "@/theme";
 
-import { useResident, useVerifyResident } from "../api";
+import { useFlagResident, useResident, useVerifyResident } from "../api";
+import { FlagDialog } from "../components/FlagDialog";
+import { DESKTOP_MAX_WIDTH, useStaffGrid } from "./StaffDesktopDashboard";
 
 function fullName(r: ResidentDetail) {
   return [r.firstName, r.middleName, r.lastName, r.suffix].filter(Boolean).join(" ");
 }
 
-function Field({ label, value }: { label: string; value: string }) {
+/** `half`: on the desktop, fields sit two to a row. */
+function Field({ label, value, half }: { label: string; value: string; half?: boolean }) {
   return (
-    <View style={{ gap: 2 }}>
+    <View style={{ gap: 2, ...(half ? { flexBasis: "45%", flexGrow: 1 } : null) }}>
       <Text style={[typography.label, { color: colors["text-secondary"] }]}>{label}</Text>
       <Text style={[typography.body, { color: colors["text-primary"] }]}>{value}</Text>
     </View>
   );
 }
 
-function Note({ icon: Icon, tone, text }: { icon: typeof ShieldCheck; tone: "info" | "success"; text: string }) {
+function Note({ icon: Icon, tone, text }: { icon: typeof ShieldCheck; tone: "info" | "success" | "error"; text: string }) {
   return (
     <View
       accessibilityRole={tone === "success" ? "alert" : undefined}
@@ -73,48 +77,104 @@ export function ResidentDetailScreen() {
 function ResidentView({ resident, onRefresh, refreshing }: { resident: ResidentDetail; onRefresh: () => void; refreshing: boolean }) {
   const { t } = useTranslation();
   const canVerify = useCan("residents.verify");
+  const canFlag = useCan("reports.assign");
+  const flag = useFlagResident(resident.id);
+  const [flagging, setFlagging] = useState(false);
   const { data: me } = useMe();
   const [justVerified, setJustVerified] = useState(false);
   const name = fullName(resident);
+  const wide = Boolean(useStaffGrid().columns);
 
-  return (
-    <Screen edges={[]} onRefresh={onRefresh} refreshing={refreshing}>
+  const notes = (
+    <>
       <Note icon={LockKeyhole} tone="info" text={t("staff.residents.privacyNote")} />
       {justVerified ? <Note icon={CircleCheck} tone="success" text={t("staff.residents.verifiedDone", { name })} /> : null}
-
-      <Card style={{ gap: spacing.md }}>
-        <View style={{ gap: spacing.xs }}>
-          <Text accessibilityRole="header" style={[typography.title, { color: colors.navy }]}>
-            {name}
-          </Text>
-          <View style={{ alignSelf: "flex-start" }}>
-            <VerificationBadge state={resident.verifiedAt ? "verified" : "pending"} />
-          </View>
-          {resident.verifiedAt ? (
-            <Text style={[typography.caption, { color: colors["text-secondary"] }]}>
-              {resident.verifiedByName
-                ? t("staff.residents.verifiedOn", { date: formatDate(resident.verifiedAt), name: resident.verifiedByName })
-                : t("staff.residents.verifiedOnNoName", { date: formatDate(resident.verifiedAt) })}
-            </Text>
-          ) : null}
+      {resident.flaggedAt ? (
+        <Note
+          icon={Flag}
+          tone="error"
+          text={t("staff.flag.flaggedOn", { date: formatDate(resident.flaggedAt), reason: resident.flagReason ?? "—" })}
+        />
+      ) : null}
+      {canFlag && resident.id !== me?.id ? (
+        <Button
+          label={t(resident.flaggedAt ? "staff.flag.unflag" : "staff.flag.flag")}
+          icon={Flag}
+          variant={resident.flaggedAt ? "secondary" : "text"}
+          onPress={() => setFlagging(true)}
+        />
+      ) : null}
+      {flagging ? (
+        <FlagDialog
+          flagged={resident.flaggedAt !== null}
+          loading={flag.isPending}
+          onSubmit={(input, done) => flag.mutate(input, done)}
+          onClose={() => setFlagging(false)}
+        />
+      ) : null}
+    </>
+  );
+  const verify =
+    resident.verifiedAt || !canVerify ? null : resident.id === me?.id ? (
+      <Note icon={ShieldCheck} tone="info" text={t("staff.residents.selfNote")} />
+    ) : (
+      <VerifyForm resident={resident} name={name} onVerified={() => setJustVerified(true)} />
+    );
+  const record = (
+    <Card style={{ gap: spacing.md }}>
+      <View style={{ gap: spacing.xs }}>
+        <Text accessibilityRole="header" style={[typography.title, { color: colors.navy }]}>
+          {name}
+        </Text>
+        <View style={{ alignSelf: "flex-start" }}>
+          <VerificationBadge state={resident.verifiedAt ? "verified" : "pending"} />
         </View>
-        <Field label={t("profileForm.birthdate")} value={formatDate(`${resident.birthdate}T00:00:00+08:00`)} />
-        <Field label={t("profileForm.sex")} value={t(`profileForm.${resident.sex}`)} />
-        {resident.civilStatus ? (
-          <Field label={t("profileForm.civilStatus")} value={t(`profileForm.civilStatuses.${resident.civilStatus}`)} />
+        {resident.verifiedAt ? (
+          <Text style={[typography.caption, { color: colors["text-secondary"] }]}>
+            {resident.verifiedByName
+              ? t("staff.residents.verifiedOn", { date: formatDate(resident.verifiedAt), name: resident.verifiedByName })
+              : t("staff.residents.verifiedOnNoName", { date: formatDate(resident.verifiedAt) })}
+          </Text>
         ) : null}
-        <Field label={t("profileForm.purok")} value={resident.purokName} />
-        <Field label={t("profileForm.address")} value={resident.addressLine} />
-        <Field label={t("profileForm.phone")} value={resident.phone} />
-        {resident.email ? <Field label={t("profileForm.email")} value={resident.email} /> : null}
-        <Field label={t("staff.residents.role")} value={t(`roles.${resident.role}`)} />
-        <Field label={t("staff.residents.registered")} value={formatDate(resident.createdAt)} />
-      </Card>
+      </View>
+      <View style={{ gap: spacing.md, ...(wide ? { flexDirection: "row", flexWrap: "wrap" } : null) }}>
+        <Field half={wide} label={t("profileForm.birthdate")} value={formatDate(`${resident.birthdate}T00:00:00+08:00`)} />
+        <Field half={wide} label={t("profileForm.sex")} value={t(`profileForm.${resident.sex}`)} />
+        {resident.civilStatus ? (
+          <Field half={wide} label={t("profileForm.civilStatus")} value={t(`profileForm.civilStatuses.${resident.civilStatus}`)} />
+        ) : null}
+        <Field half={wide} label={t("profileForm.purok")} value={resident.purokName} />
+        <Field half={wide} label={t("profileForm.address")} value={resident.addressLine} />
+        <Field half={wide} label={t("profileForm.phone")} value={resident.phone} />
+        {resident.email ? <Field half={wide} label={t("profileForm.email")} value={resident.email} /> : null}
+        <Field half={wide} label={t("staff.residents.role")} value={t(`roles.${resident.role}`)} />
+        <Field half={wide} label={t("staff.residents.registered")} value={formatDate(resident.createdAt)} />
+      </View>
+    </Card>
+  );
 
-      {resident.verifiedAt || !canVerify ? null : resident.id === me?.id ? (
-        <Note icon={ShieldCheck} tone="info" text={t("staff.residents.selfNote")} />
+  return (
+    <Screen
+      edges={[]}
+      onRefresh={onRefresh}
+      refreshing={refreshing}
+      contentStyle={wide ? { paddingLeft: spacing.xl, paddingRight: spacing.xl } : undefined}
+    >
+      {wide ? (
+        // Hall desktop: the record on the left, the privacy note and the verify form beside it.
+        <View style={{ width: "100%", maxWidth: DESKTOP_MAX_WIDTH, alignSelf: "center", flexDirection: "row", alignItems: "flex-start", gap: spacing.lg }}>
+          <View style={{ flex: 3, gap: spacing.md }}>{record}</View>
+          <View style={{ flex: 2, gap: spacing.md }}>
+            {notes}
+            {verify}
+          </View>
+        </View>
       ) : (
-        <VerifyForm resident={resident} name={name} onVerified={() => setJustVerified(true)} />
+        <>
+          {notes}
+          {record}
+          {verify}
+        </>
       )}
     </Screen>
   );

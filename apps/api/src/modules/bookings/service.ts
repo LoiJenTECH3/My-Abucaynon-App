@@ -21,11 +21,16 @@ import {
   type StaffBorrower,
   type StaffCourtDay,
   type StaffInventoryDay,
+  type BookingActionData,
+  type CourtBlockCreateData,
 } from "@abucaynon/shared";
 import { and, asc, desc, eq, gt, inArray, isNull, like, lt, or, sql, type SQL } from "drizzle-orm";
 
 import { decodeCursor, paginate } from "../../lib/cursor";
+import { audit } from "../../lib/audit";
 import { errors } from "../../lib/errors";
+import { notify } from "../../lib/push";
+import { transitionBooking } from "../../lib/state-machine";
 import type { CurrentUser } from "../../types";
 import { fullName } from "../staff/residents";
 
@@ -580,7 +585,17 @@ export async function expirePendingBookings(db: Database, now = new Date()): Pro
 const CLOSED: BookingStatus[] = ["cancelled", "rejected", "expired"];
 
 /** Bookings of one kind overlapping [from, to), earliest first, with the resident's name. */
-async function staffBookings(db: Database, kind: "court" | "equipment", from: Date, to: Date): Promise<StaffBooking[]> {
+/**
+ * `overdue`: also rentals still picked up whose days ended before `from`. The
+ * items are physically out until returned, so they count against stock and show on the day.
+ */
+async function staffBookings(
+  db: Database,
+  kind: "court" | "equipment",
+  from: Date,
+  to: Date,
+  { overdue = false } = {},
+): Promise<StaffBooking[]> {
   const rows = await db
     .select({
       ...summaryColumns,
@@ -596,7 +611,7 @@ async function staffBookings(db: Database, kind: "court" | "equipment", from: Da
         eq(bookings.kind, kind),
         sql`${bookings.status} not in (${sql.join(CLOSED.map((c) => sql`${c}`), sql`, `)})`,
         lt(bookings.startsAt, to),
-        gt(bookings.endsAt, from),
+        overdue ? or(gt(bookings.endsAt, from), eq(bookings.status, "picked_up")) : gt(bookings.endsAt, from),
       ),
     )
     .orderBy(asc(bookings.startsAt), asc(bookings.createdAt));
@@ -632,7 +647,7 @@ export async function staffInventoryDay(db: Database, date: string): Promise<Sta
       .from(inventoryItems)
       .where(and(eq(inventoryItems.active, true), inArray(inventoryItems.code, [...EQUIPMENT_CODES])))
       .orderBy(asc(inventoryItems.id)),
-    staffBookings(db, "equipment", manilaAt(date), manilaAt(addDays(date, 1))),
+    staffBookings(db, "equipment", manilaAt(date), manilaAt(addDays(date, 1)), { overdue: true }),
   ]);
   const held = (code: string, statuses: BookingStatus[]) =>
     rentals
@@ -650,9 +665,19 @@ export async function staffInventoryDay(db: Database, date: string): Promise<Sta
 }
 
 /** Active rentals on any day, earliest pickup first, cursor-paginated by (startsAt, id). */
-export async function listBorrowers(db: Database, cursor: string | undefined, limit: number) {
+export function listBorrowers(db: Database, cursor: string | undefined, limit: number) {
+  return staffList(db, [eq(bookings.kind, "equipment"), inArray(bookings.status, EQUIPMENT_HOLDING)], cursor, limit);
+}
+
+/** The approvals queue: every Pending court booking and rental, soonest first. */
+export function listPendingBookings(db: Database, cursor: string | undefined, limit: number) {
+  return staffList(db, [eq(bookings.status, "pending")], cursor, limit);
+}
+
+/** Bookings matching `filters` with the resident's name and purok, by (startsAt, id). */
+async function staffList(db: Database, filters: SQL[], cursor: string | undefined, limit: number) {
   const after = decodeCursor(cursor);
-  const where: SQL[] = [eq(bookings.kind, "equipment"), inArray(bookings.status, EQUIPMENT_HOLDING)];
+  const where = [...filters];
   if (after) {
     const later = or(gt(bookings.startsAt, after.at), and(eq(bookings.startsAt, after.at), gt(bookings.id, after.id)));
     if (later) where.push(later);
@@ -694,4 +719,168 @@ export async function listBorrowers(db: Database, cursor: string | undefined, li
     ),
     nextCursor: page.nextCursor,
   };
+}
+
+/**
+ * A staff decision on a Pending booking (bookings.process), in one transaction:
+ * - mark_paid: the resident paid at the hall (paid_at/paid_by, no amount). Not a
+ *   status change, so it is audited and notified here. Repeating it is a no-op.
+ * - approve: paid only; it then shows to the resident as Booked.
+ * - reject: with a reason the resident sees.
+ * - pick_up / return: the rental handover at the hall (equipment only), so stock
+ *   shows the items as out until they come back.
+ */
+export async function processBooking(
+  db: Database,
+  actor: { id: string; ip?: string },
+  bookingId: string,
+  input: BookingActionData,
+) {
+  if (!/^[0-9a-f-]{36}$/i.test(bookingId)) throw errors.notFound();
+  await db.transaction(async (tx) => {
+    if (input.action === "approve") {
+      await transitionBooking(tx, {
+        bookingId,
+        to: "approved",
+        actorId: actor.id,
+        ip: actor.ip,
+        check: (row) => {
+          if (row.paidAt === null) throw errors.conflict("errors.bookingNotPaid");
+        },
+      });
+      return;
+    }
+    if (input.action === "reject") {
+      await transitionBooking(tx, { bookingId, to: "rejected", actorId: actor.id, reason: input.reason, ip: actor.ip });
+      return;
+    }
+    if (input.action === "pick_up" || input.action === "return") {
+      await transitionBooking(tx, {
+        bookingId,
+        to: input.action === "pick_up" ? "picked_up" : "returned",
+        actorId: actor.id,
+        ip: actor.ip,
+        check: (row) => {
+          if (row.kind !== "equipment") throw errors.conflict("errors.bookingChanged");
+        },
+      });
+      return;
+    }
+    const [row] = await tx
+      .select({ id: bookings.id, status: bookings.status, userId: bookings.userId, kind: bookings.kind, paidAt: bookings.paidAt })
+      .from(bookings)
+      .where(eq(bookings.id, bookingId))
+      .for("update");
+    if (!row) throw errors.notFound();
+    if (row.paidAt !== null) return;
+    if (row.status !== "pending") throw errors.conflict("errors.bookingChanged");
+    const now = new Date();
+    await tx.update(bookings).set({ paidAt: now, paidBy: actor.id, updatedAt: now }).where(eq(bookings.id, row.id));
+    await audit(tx, {
+      actorId: actor.id,
+      action: "booking.mark_paid",
+      entityType: "booking",
+      entityId: row.id,
+      before: { paid: false },
+      after: { paid: true },
+      ip: actor.ip,
+    });
+    if (row.userId) {
+      await notify(tx, [row.userId], {
+        type: "booking_paid",
+        entityType: "booking",
+        entityId: row.id,
+        titleKey: "notifications.types.bookingPaid.title",
+        bodyKey: "notifications.types.bookingPaid.body",
+        params: { kind: row.kind },
+        url: `/bookings/${row.id}`,
+      });
+    }
+  });
+}
+
+// ── Court blocks (staff) ──────────────────────────────────────────────
+
+/**
+ * Closes the court for some hours of one day: a `blocked` court booking with no
+ * resident, labelled with `reason`. The exclusion constraint refuses it if any
+ * Pending or Booked reservation holds one of those hours (23P01 →
+ * BOOKING_CONFLICT "blockConflict"): staff reject or move those first.
+ * Idempotent on the Idempotency-Key. Audited.
+ */
+export async function createCourtBlock(
+  db: Database,
+  actor: { id: string; ip?: string },
+  input: CourtBlockCreateData,
+  idempotencyKey: string,
+): Promise<{ id: string; created: boolean }> {
+  if (!isRealDate(input.date)) throw errors.validation({ fields: { date: "validation.date" } });
+  if (input.date < manilaToday()) throw errors.validation({ fields: { date: "validation.blockPast" } });
+  const rules = await loadRules(db);
+  if (input.startHour < rules.courtOpenHour || input.startHour + input.hours > rules.courtCloseHour) {
+    throw errors.validation({ fields: { hours: "validation.bookingHours" } });
+  }
+  const startsAt = manilaAt(input.date, input.startHour);
+  const endsAt = new Date(startsAt.getTime() + input.hours * HOUR);
+  // Blocks have no resident, so the (user_id, key) unique index doesn't dedupe them: look the key up.
+  const findExisting = async (q: Database | Tx) => {
+    const [row] = await q
+      .select({ id: bookings.id })
+      .from(bookings)
+      .where(and(isNull(bookings.userId), eq(bookings.status, "blocked"), eq(bookings.idempotencyKey, idempotencyKey)));
+    return row?.id ?? null;
+  };
+
+  try {
+    return await db.transaction(async (tx) => {
+      const existing = await findExisting(tx);
+      if (existing) return { id: existing, created: false };
+      const [row] = await tx
+        .insert(bookings)
+        .values({ kind: "court", userId: null, status: "blocked", reason: input.reason, startsAt, endsAt, idempotencyKey })
+        .returning({ id: bookings.id });
+      if (!row) throw new Error("block insert returned no row");
+      await audit(tx, {
+        actorId: actor.id,
+        action: "booking.block",
+        entityType: "booking",
+        entityId: row.id,
+        before: null,
+        after: { startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString(), reason: input.reason },
+        ip: actor.ip,
+      });
+      return { id: row.id, created: true };
+    });
+  } catch (err) {
+    if (isExclusionViolation(err)) {
+      // A retry that lost the race to its own first attempt overlaps that block: return it.
+      const existing = await findExisting(db);
+      if (existing) return { id: existing, created: false };
+      throw errors.bookingConflict("errors.blockConflict");
+    }
+    throw err;
+  }
+}
+
+/** Reopens the hours of a court block (deletes the row). Only blocks can be removed this way. Audited. */
+export async function deleteCourtBlock(db: Database, actor: { id: string; ip?: string }, blockId: string) {
+  if (!/^[0-9a-f-]{36}$/i.test(blockId)) throw errors.notFound();
+  await db.transaction(async (tx) => {
+    const [row] = await tx
+      .select({ id: bookings.id, kind: bookings.kind, status: bookings.status, startsAt: bookings.startsAt, endsAt: bookings.endsAt, reason: bookings.reason })
+      .from(bookings)
+      .where(eq(bookings.id, blockId))
+      .for("update");
+    if (!row || row.kind !== "court" || row.status !== "blocked") throw errors.notFound();
+    await tx.delete(bookings).where(eq(bookings.id, row.id));
+    await audit(tx, {
+      actorId: actor.id,
+      action: "booking.unblock",
+      entityType: "booking",
+      entityId: row.id,
+      before: { startsAt: row.startsAt.toISOString(), endsAt: row.endsAt.toISOString(), reason: row.reason },
+      after: null,
+      ip: actor.ip,
+    });
+  });
 }

@@ -71,15 +71,14 @@ export function LocationPicker({
 
   return (
     <View style={{ gap: spacing.sm }}>
-      <SectionHeader title={t("reports.location.title")} />
-      <Text style={[typography.caption, { color: colors["text-secondary"] }]}>{t("reports.location.hint")}</Text>
+      <SectionHeader
+        title={t("reports.location.title")}
+        info={MAPS_AVAILABLE ? `${t("reports.location.hint")}\n\n${t("reports.location.moveHint")}` : t("reports.location.hint")}
+      />
 
       {value ? (
         <>
           <ReportMap location={value} onMove={(next) => onChange(next)} />
-          {MAPS_AVAILABLE ? (
-            <Text style={[typography.caption, { color: colors["text-primary"] }]}>{t("reports.location.moveHint")}</Text>
-          ) : null}
           {fromPhoto ? (
             <Text style={[typography.caption, { color: colors["text-secondary"] }]}>{t("reports.location.fromPhoto")}</Text>
           ) : value.accuracyM ? (

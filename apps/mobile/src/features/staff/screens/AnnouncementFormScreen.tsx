@@ -10,7 +10,7 @@ import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
 import { BellRing, Pin, Trash2 } from "lucide-react-native";
 import { useState } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 
@@ -24,13 +24,15 @@ import { ErrorState, LoadingState } from "@/components/ui/StateViews";
 import { SwitchRow } from "@/components/ui/SwitchRow";
 import { Text } from "@/components/ui/Text";
 import { useAnnouncement } from "@/features/announcements/api";
+import { AnnouncementCard } from "@/features/announcements/components/AnnouncementCard";
 import { useCan } from "@/features/me/api";
 import { PhotoPicker } from "@/features/reports/components/PhotoPicker";
 import type { LocalPhoto } from "@/features/reports/photos";
 import { ApiError, errorMessageKey } from "@/lib/api";
-import { radii, spacing } from "@/theme";
+import { colors, radii, spacing } from "@/theme";
 
 import { useDeleteAnnouncement, useSaveAnnouncement } from "../api";
+import { DESKTOP_MAX_WIDTH, useStaffGrid } from "./StaffDesktopDashboard";
 
 /** `/manage-announcements/new` creates; `/manage-announcements/<id>` edits. */
 export function AnnouncementFormScreen() {
@@ -58,6 +60,7 @@ function AnnouncementForm({ existing }: { existing?: Announcement }) {
   const [removeImage, setRemoveImage] = useState(false);
   const [confirmUrgent, setConfirmUrgent] = useState<AnnouncementData | null>(null);
 
+  const wide = Boolean(useStaffGrid().columns);
   const { control, handleSubmit, formState, setError } = useForm<AnnouncementInput, unknown, AnnouncementData>({
     resolver: zodResolver(announcementInputSchema),
     defaultValues: {
@@ -93,102 +96,148 @@ function AnnouncementForm({ existing }: { existing?: Announcement }) {
   const onSave = handleSubmit((data) => (data.urgent && !existing?.urgent ? setConfirmUrgent(data) : submit(data)));
 
   const currentImage = existing?.imageUrl && !removeImage && !photo ? existing.imageUrl : null;
+  const watched = useWatch({ control });
+  // The card residents will see, built from what is typed so far (desktop only).
+  const preview = {
+    id: existing?.id ?? "preview",
+    title: watched.title?.trim() || t("staff.announcements.previewUntitled"),
+    body: watched.body ?? "",
+    category: watched.category ?? "general",
+    pinned: Boolean(watched.pinned),
+    urgent: Boolean(watched.urgent),
+    imageUrl: null,
+    publishedAt: existing?.publishedAt ?? new Date().toISOString(),
+  };
+  const previewImage = photo?.uri ?? currentImage;
 
-  return (
-    <Screen edges={[]}>
-      <Controller
-        control={control}
-        name="title"
-        render={({ field }) => (
-          <FormField label={t("staff.announcements.title")} value={field.value} onChangeText={field.onChange} onBlur={field.onBlur} error={err("title")} maxLength={120} />
-        )}
-      />
-      <Controller
-        control={control}
-        name="body"
-        render={({ field }) => (
-          <FormField
-            label={t("staff.announcements.body")}
-            value={field.value}
-            onChangeText={field.onChange}
-            onBlur={field.onBlur}
-            error={err("body")}
-            multiline
-            maxLength={4000}
-            style={{ minHeight: 160, textAlignVertical: "top", paddingTop: spacing.sm }}
-          />
-        )}
-      />
-      <Controller
-        control={control}
-        name="category"
-        render={({ field }) => (
-          <SelectField
-            label={t("staff.announcements.category")}
-            options={ANNOUNCEMENT_CATEGORIES.map((c) => ({ value: c, label: t(`announcements.categories.${c}`) }))}
-            value={field.value}
-            onChange={field.onChange}
-            error={err("category")}
-          />
-        )}
-      />
-      <Controller
-        control={control}
-        name="pinned"
-        render={({ field }) => (
-          <SwitchRow icon={Pin} label={t("staff.announcements.pin")} hint={t("staff.announcements.pinHint")} value={Boolean(field.value)} onChange={field.onChange} />
-        )}
-      />
-      {canPush || existing?.urgent ? (
+  const formFields = (
+    <>
         <Controller
           control={control}
-          name="urgent"
+          name="title"
           render={({ field }) => (
-            <SwitchRow
-              icon={BellRing}
-              label={t("staff.announcements.urgent")}
-              hint={t(existing?.urgent ? "staff.announcements.urgentSentHint" : "staff.announcements.urgentHint")}
-              value={Boolean(field.value)}
-              onChange={field.onChange}
+            <FormField label={t("staff.announcements.title")} value={field.value} onChangeText={field.onChange} onBlur={field.onBlur} error={err("title")} maxLength={120} />
+          )}
+        />
+        <Controller
+          control={control}
+          name="body"
+          render={({ field }) => (
+            <FormField
+              label={t("staff.announcements.body")}
+              value={field.value}
+              onChangeText={field.onChange}
+              onBlur={field.onBlur}
+              error={err("body")}
+              multiline
+              maxLength={4000}
+              style={{ minHeight: 160, textAlignVertical: "top", paddingTop: spacing.sm }}
             />
           )}
         />
-      ) : null}
-
-      {currentImage ? (
-        <View style={{ gap: spacing.sm }}>
-          <Text variant="label" color="ink">
-            {t("staff.announcements.image")}
-          </Text>
-          <Image
-            source={currentImage}
-            accessibilityLabel={t("staff.announcements.image")}
-            style={{ width: "100%", aspectRatio: 16 / 9, borderRadius: radii.md }}
-            contentFit="cover"
+        <Controller
+          control={control}
+          name="category"
+          render={({ field }) => (
+            <SelectField
+              label={t("staff.announcements.category")}
+              options={ANNOUNCEMENT_CATEGORIES.map((c) => ({ value: c, label: t(`announcements.categories.${c}`) }))}
+              value={field.value}
+              onChange={field.onChange}
+              error={err("category")}
+            />
+          )}
+        />
+        <Controller
+          control={control}
+          name="pinned"
+          render={({ field }) => (
+            <SwitchRow icon={Pin} label={t("staff.announcements.pin")} hint={t("staff.announcements.pinHint")} value={Boolean(field.value)} onChange={field.onChange} />
+          )}
+        />
+        {canPush || existing?.urgent ? (
+          <Controller
+            control={control}
+            name="urgent"
+            render={({ field }) => (
+              <SwitchRow
+                icon={BellRing}
+                label={t("staff.announcements.urgent")}
+                hint={t(existing?.urgent ? "staff.announcements.urgentSentHint" : "staff.announcements.urgentHint")}
+                value={Boolean(field.value)}
+                onChange={field.onChange}
+              />
+            )}
           />
-          <Button variant="secondary" icon={Trash2} label={t("staff.announcements.removeImage")} onPress={() => setRemoveImage(true)} />
+        ) : null}
+
+        {currentImage ? (
+          <View style={{ gap: spacing.sm }}>
+            <Text variant="label" color="ink">
+              {t("staff.announcements.image")}
+            </Text>
+            <Image
+              source={currentImage}
+              accessibilityLabel={t("staff.announcements.image")}
+              style={{ width: "100%", aspectRatio: 16 / 9, borderRadius: radii.md }}
+              contentFit="cover"
+            />
+            <Button variant="secondary" icon={Trash2} label={t("staff.announcements.removeImage")} onPress={() => setRemoveImage(true)} />
+          </View>
+        ) : (
+          <PhotoPicker photos={photo ? [photo] : []} onChange={(p) => setPhoto(p[0] ?? null)} max={1} hint={t("staff.announcements.imageHint")} />
+        )}
+        {err("imageFileId") ? <ErrorState messageKey="errors.photoInvalid" /> : null}
+
+        {save.isError && !(save.error instanceof ApiError && save.error.code === "VALIDATION") ? (
+          <ErrorState messageKey={errorMessageKey(save.error)} />
+        ) : null}
+        <PrimaryButton label={t(existing ? "staff.announcements.saveChanges" : "staff.announcements.publish")} loading={save.isPending} onPress={() => void onSave()} />
+        {existing ? (
+          <>
+            {remove.isError ? <ErrorState messageKey={errorMessageKey(remove.error)} /> : null}
+            <Button
+              variant="danger"
+              icon={Trash2}
+              label={t("staff.announcements.delete")}
+              loading={remove.isPending}
+              onPress={() => setConfirmDelete(true)}
+            />
+          </>
+        ) : null}
+    </>
+  );
+
+  return (
+    <Screen edges={[]} contentStyle={wide ? { paddingLeft: spacing.xl, paddingRight: spacing.xl } : undefined}>
+      {wide ? (
+        // Hall desktop: the form on the left, a live preview of the resident's card beside it.
+        <View style={{ width: "100%", maxWidth: DESKTOP_MAX_WIDTH, alignSelf: "center", flexDirection: "row", alignItems: "flex-start", gap: spacing.xl }}>
+          <View style={{ flex: 3, gap: spacing.md }}>{formFields}</View>
+          <View style={{ flex: 2, gap: spacing.sm }}>
+            <Text variant="sectionTitle" color="navy" accessibilityRole="header">
+              {t("staff.announcements.previewTitle")}
+            </Text>
+            <Text variant="caption" color="text-secondary">
+              {t("staff.announcements.previewHint")}
+            </Text>
+            {/* A picture of the card, not a working one: taps would open the resident screen. */}
+            <View pointerEvents="none" style={{ gap: spacing.sm, padding: spacing.md, borderRadius: radii.lg, backgroundColor: colors.surface }}>
+              {previewImage ? (
+                <Image
+                  source={previewImage}
+                  accessible={false}
+                  style={{ width: "100%", aspectRatio: 16 / 9, borderRadius: radii.md }}
+                  contentFit="cover"
+                />
+              ) : null}
+              <AnnouncementCard item={preview} />
+            </View>
+          </View>
         </View>
       ) : (
-        <PhotoPicker photos={photo ? [photo] : []} onChange={(p) => setPhoto(p[0] ?? null)} max={1} hint={t("staff.announcements.imageHint")} />
+        formFields
       )}
-      {err("imageFileId") ? <ErrorState messageKey="errors.photoInvalid" /> : null}
-
-      {save.isError && !(save.error instanceof ApiError && save.error.code === "VALIDATION") ? (
-        <ErrorState messageKey={errorMessageKey(save.error)} />
-      ) : null}
-      <PrimaryButton label={t(existing ? "staff.announcements.saveChanges" : "staff.announcements.publish")} loading={save.isPending} onPress={() => void onSave()} />
-      {existing ? (
-        <>
-          {remove.isError ? <ErrorState messageKey={errorMessageKey(remove.error)} /> : null}
-          <Button
-            variant="danger"
-            icon={Trash2}
-            label={t("staff.announcements.delete")}
-            loading={remove.isPending}
-            onPress={() => setConfirmDelete(true)}
-          />
-        </>
-      ) : null}
 
       <ConfirmationDialog
         visible={confirmUrgent !== null}

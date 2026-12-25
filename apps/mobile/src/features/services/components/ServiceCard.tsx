@@ -8,8 +8,21 @@ import { colors, spacing, typography } from "@/theme";
 
 import type { Service } from "../catalog";
 
+export const TILE_PADDING = spacing.sm;
+
 /** One service tile: icon, title and a short description; the whole card is the button. */
-export function ServiceCard({ service, showDescription = true }: { service: Service; showDescription?: boolean }) {
+export function ServiceCard({
+  service,
+  showDescription = true,
+  titleSize = typography.label.fontSize,
+  iconSize = 52,
+}: {
+  service: Service;
+  showDescription?: boolean;
+  /** Shared by every tile in the grid so all titles match. */
+  titleSize?: number;
+  iconSize?: number;
+}) {
   const { t } = useTranslation();
   const title = t(`services.${service.key}.title`);
   const description = t(`services.${service.key}.short`);
@@ -20,16 +33,19 @@ export function ServiceCard({ service, showDescription = true }: { service: Serv
       accessibilityHint={description}
       onPress={() => router.push(service.href)}
       containerStyle={{ flex: 1 }}
-      style={{ minHeight: 120, padding: spacing.sm + 2, alignItems: "center", gap: spacing.xs + 2 }}
+      style={{ minHeight: 92, padding: TILE_PADDING, alignItems: "center", gap: spacing.xs }}
     >
-      <IconTile icon={service.icon} color={service.color} tint={service.tint} size={52} />
-      {/* A single long word ("Announcements") would otherwise break mid-word in a narrow tile:
-          keep it on one line and let it shrink to fit. Longer titles wrap, up to 3 lines. */}
+      <IconTile icon={service.icon} color={service.color} tint={service.tint} size={iconSize} />
+      {/* Titles wrap between words, up to 3 lines. A one-word title ("Announcements") stays on
+          one line and shrinks only as much as it needs to fit the tile. */}
       <Text
         numberOfLines={singleWord ? 1 : 3}
-        adjustsFontSizeToFit
-        minimumFontScale={0.7}
-        style={[typography.label, { color: colors.navy, textAlign: "center", lineHeight: 19, alignSelf: "stretch" }]}
+        adjustsFontSizeToFit={singleWord}
+        minimumFontScale={0.6}
+        style={[
+          typography.label,
+          { fontSize: titleSize, lineHeight: Math.round(titleSize * 1.3), color: colors.navy, textAlign: "center", alignSelf: "stretch" },
+        ]}
       >
         {title}
       </Text>

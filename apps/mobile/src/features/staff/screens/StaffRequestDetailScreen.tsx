@@ -29,6 +29,7 @@ import { formatDate, formatDateTime } from "@/lib/format";
 import { colors, spacing, typography } from "@/theme";
 
 import { useStaffRequest, useTransitionRequest } from "../api";
+import { DESKTOP_MAX_WIDTH, useStaffGrid } from "./StaffDesktopDashboard";
 import { useWaitingLabel } from "./StaffRequestsScreen";
 
 const MONO = Platform.select({ ios: "Menlo", default: "monospace" });
@@ -65,6 +66,7 @@ function RequestView({
 }) {
   const { t } = useTranslation();
   const waiting = useWaitingLabel()(request.createdAt);
+  const wide = Boolean(useStaffGrid().columns);
   const move = useTransitionRequest(request.id);
   const [action, setAction] = useState<RequestStatus | null>(null);
   const [reason, setReason] = useState("");
@@ -95,39 +97,43 @@ function RequestView({
   const purpose =
     request.purposeCode === "other" && request.purposeOther ? request.purposeOther : t(`requests.purposes.${request.purposeCode}`);
 
-  return (
-    <Screen edges={[]} onRefresh={onRefresh} refreshing={refreshing} contentStyle={{ gap: spacing.lg }}>
-      <Card style={{ gap: spacing.sm }}>
-        <Text
-          selectable
-          accessibilityRole="header"
-          style={{ fontFamily: MONO, fontWeight: "700", fontSize: 24, lineHeight: 32, color: colors.navy }}
-        >
-          {request.referenceNo}
-        </Text>
-        <Text style={[typography.body, { color: colors["text-primary"] }]}>{t(`documents.${request.documentCode}`)}</Text>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm, flexWrap: "wrap" }}>
-          <StatusBadge kind="request" status={request.status} />
-          <Text style={[typography.caption, { color: colors["text-secondary"] }]}>{waiting}</Text>
-        </View>
-      </Card>
-
-      <View style={{ gap: spacing.sm }}>
-        <SectionHeader title={t("staff.requests.nextStep")} />
-        {request.nextStatuses.length === 0 ? (
-          <Text style={[typography.body, { color: colors["text-secondary"] }]}>{t("staff.requests.noNextStep")}</Text>
-        ) : (
-          request.nextStatuses.map((to) => (
-            <Button
-              key={to}
-              label={t(`staff.requests.actions.${to}`)}
-              variant={to === "rejected" ? "danger" : to === "needs_info" ? "secondary" : "primary"}
-              onPress={() => open(to)}
-            />
-          ))
-        )}
+  // Sections: one column on phones; on the hall desktop the record sits on the left and
+  // the decision (next step, history) stays on the right, beside it.
+  const summaryCard = (
+    <Card style={{ gap: spacing.sm }}>
+      <Text
+        selectable
+        accessibilityRole="header"
+        style={{ fontFamily: MONO, fontWeight: "700", fontSize: 24, lineHeight: 32, color: colors.navy }}
+      >
+        {request.referenceNo}
+      </Text>
+      <Text style={[typography.body, { color: colors["text-primary"] }]}>{t(`documents.${request.documentCode}`)}</Text>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm, flexWrap: "wrap" }}>
+        <StatusBadge kind="request" status={request.status} />
+        <Text style={[typography.caption, { color: colors["text-secondary"] }]}>{waiting}</Text>
       </View>
-
+    </Card>
+  );
+  const nextStep = (
+    <View style={{ gap: spacing.sm }}>
+      <SectionHeader title={t("staff.requests.nextStep")} />
+      {request.nextStatuses.length === 0 ? (
+        <Text style={[typography.body, { color: colors["text-secondary"] }]}>{t("staff.requests.noNextStep")}</Text>
+      ) : (
+        request.nextStatuses.map((to) => (
+          <Button
+            key={to}
+            label={t(`staff.requests.actions.${to}`)}
+            variant={to === "rejected" ? "danger" : to === "needs_info" ? "secondary" : "primary"}
+            onPress={() => open(to)}
+          />
+        ))
+      )}
+    </View>
+  );
+  const record = (
+    <>
       <View style={{ gap: spacing.sm }}>
         <SectionHeader title={t("staff.requests.resident")} />
         <Card style={{ gap: spacing.md }}>
@@ -162,15 +168,45 @@ function RequestView({
           <PhotoGallery photos={request.attachments} />
         </View>
       ) : null}
+    </>
+  );
+  const history = (
+    <View style={{ gap: spacing.sm }}>
+      <SectionHeader title={t("requests.detail.timeline")} />
+      <Card>
+        <StatusTimeline
+          steps={buildTimeline(request.history, REQUEST_PATH, REQUEST_FINALS, (status) => t(`status.request.${status}`))}
+        />
+      </Card>
+    </View>
+  );
 
-      <View style={{ gap: spacing.sm }}>
-        <SectionHeader title={t("requests.detail.timeline")} />
-        <Card>
-          <StatusTimeline
-            steps={buildTimeline(request.history, REQUEST_PATH, REQUEST_FINALS, (status) => t(`status.request.${status}`))}
-          />
-        </Card>
-      </View>
+  return (
+    <Screen
+      edges={[]}
+      onRefresh={onRefresh}
+      refreshing={refreshing}
+      contentStyle={wide ? { gap: spacing.lg, paddingLeft: spacing.xl, paddingRight: spacing.xl } : { gap: spacing.lg }}
+    >
+      {wide ? (
+        <View style={{ width: "100%", maxWidth: DESKTOP_MAX_WIDTH, alignSelf: "center", flexDirection: "row", alignItems: "flex-start", gap: spacing.lg }}>
+          <View style={{ flex: 3, gap: spacing.lg }}>
+            {summaryCard}
+            {record}
+          </View>
+          <View style={{ flex: 2, gap: spacing.lg }}>
+            {nextStep}
+            {history}
+          </View>
+        </View>
+      ) : (
+        <>
+          {summaryCard}
+          {nextStep}
+          {record}
+          {history}
+        </>
+      )}
 
       <ConfirmationDialog
         visible={action !== null}

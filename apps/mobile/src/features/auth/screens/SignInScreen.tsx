@@ -127,6 +127,7 @@ export function SignInScreen() {
         name="email"
         render={({ field }) => (
           <AuthTextField
+            testID="sign-in-email"
             className="mt-[20px]"
             icon={Mail}
             label={t("common.emailAddress")}
@@ -154,6 +155,7 @@ export function SignInScreen() {
         render={({ field }) => (
           <AuthTextField
             ref={passwordRef}
+            testID="sign-in-password"
             className="mt-[14px]"
             icon={Lock}
             iconSize={30}
@@ -214,7 +216,7 @@ export function SignInScreen() {
         />
       ) : null}
 
-      <PrimaryButton className="mt-[12px]" height={64} label={t("signIn.submit")} loading={busy} onPress={() => void onSubmit()} />
+      <PrimaryButton testID="sign-in-submit" className="mt-[12px]" height={64} label={t("signIn.submit")} loading={busy} onPress={() => void onSubmit()} />
 
       <Text className="mt-[8px] text-center font-inter-medium text-[20px] leading-[26px] text-ink">{t("common.or")}</Text>
 

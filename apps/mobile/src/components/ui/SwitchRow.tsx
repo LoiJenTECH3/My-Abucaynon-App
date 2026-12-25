@@ -1,9 +1,11 @@
 import type { LucideIcon } from "lucide-react-native";
-import { Pressable, Switch, Text, View } from "react-native";
+import { Pressable, Switch, Text } from "react-native";
 
 import { colors, radii, spacing, typography } from "@/theme";
 
-/** An on/off setting: the whole row is one switch (48dp+), with icon, label and a hint. */
+import { InfoButton } from "./InfoButton";
+
+/** An on/off setting: the whole row is one switch (48dp+), with icon and label; the hint sits behind an "i". */
 export function SwitchRow({
   icon: Icon,
   label,
@@ -38,10 +40,8 @@ export function SwitchRow({
       })}
     >
       <Icon size={24} color={colors.primary} />
-      <View style={{ flex: 1, gap: 2 }}>
-        <Text style={[typography.label, { color: colors.navy }]}>{label}</Text>
-        {hint ? <Text style={[typography.caption, { color: colors["text-secondary"] }]}>{hint}</Text> : null}
-      </View>
+      <Text style={[typography.label, { color: colors.navy, flex: 1 }]}>{label}</Text>
+      {hint ? <InfoButton title={label} body={hint} /> : null}
       <Switch
         value={value}
         onValueChange={onChange}

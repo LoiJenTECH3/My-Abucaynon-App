@@ -141,19 +141,19 @@ How to use: when an item is done (merged, CI green, QA-checked), change `- [ ]` 
 - [x] Optional map pin (`expo-location` + `react-native-maps`)
 - [x] Up to 3 photos, compressed; retry on failed uploads
 - [x] Rate limit 5 reports/day; flagged users blocked (enforced in Postgres under a row lock instead of Upstash, which isn't set up yet)
-- [ ] My Reports list + report detail (timeline, public remarks): list, detail and timeline done; public remarks wait for Sprint 7
+- [x] My Reports list + report detail (timeline, public remarks): staff remarks show under their timeline step
 - [ ] QA checklist passed
 
 ## Sprint 7: Reports (staff and officials)
 
-- [ ] Committees CRUD + members (Super Admin)
-- [ ] Category → default committee mapping
-- [ ] Staff reports board (filters) + assign / reassign
-- [ ] "Assigned to me" list for officials and Tanod
-- [ ] Public remarks vs internal notes
-- [ ] Hidden reporter identity enforced in API + audited reveal
-- [ ] Close as invalid/duplicate + flag user
-- [ ] Tests: identity hiding, Tanod sees only assigned reports
+- [x] Committees CRUD + members (Super Admin): Dashboard → Committees (delete only when no problem type uses the committee)
+- [x] Category → default committee mapping (Dashboard → Committees → Problem types)
+- [x] Staff reports board (filters) + assign / reassign (Staff Tools → Requests → Reports; assignees are the category committee's members, or every official/Tanod while that committee has none)
+- [x] "Assigned to me" list for officials and Tanod (same board, scoped by the API; dashboard tile)
+- [x] Public remarks vs internal notes (remarks with each status change; internal notes for staff and the assignee only)
+- [x] Hidden reporter identity enforced in API + audited reveal
+- [x] Close as invalid/duplicate + flag user (flag/unflag from the report or the resident record, `reports.assign`; flagged users can't send reports)
+- [x] Tests: identity hiding, Tanod sees only assigned reports
 - [ ] Maestro flow 3 (file a report)
 - [ ] QA checklist passed
 
@@ -165,7 +165,7 @@ How to use: when an item is done (merged, CI green, QA-checked), change `- [ ]` 
 - [ ] Calendar: month view → day view with hourly slots (7:00 AM – 1:00 AM)
 - [x] Select consecutive slots + booking form
 - [x] Settings-driven limits (1–60 days ahead, max 2 active, hours)
-- [ ] Staff block dates / slots
+- [x] Staff block dates / slots (Court Schedule: close a free stretch with a reason, reopen a block; `POST/DELETE /v1/staff/bookings/court/blocks`, audited)
 - [x] Test: 50 concurrent bookings for one slot → exactly 1 succeeds
 - [ ] QA checklist passed
 
@@ -177,7 +177,7 @@ How to use: when an item is done (merged, CI green, QA-checked), change `- [ ]` 
 - [x] Pending holds inventory; 48h auto-expire job (Inngest singleton instead of an advisory lock, per AGENTS.md)
 - [x] Resident cancel (≥24h before start)
 - [x] My Bookings list + booking detail
-- [ ] Staff bookings calendar: mark paid (at the hall) / approve (paid only) / reject / picked up / returned / completed (2026-12-16: view-only Bookings tab done, Court Schedule + Rentals Inventory per day; the actions are still to do)
+- [ ] Staff bookings calendar: mark paid (at the hall) / approve (paid only) / reject / picked up / returned / completed (2026-12-16: Bookings tab with Court Schedule + Rentals Inventory; Approvals view done: mark paid / approve (paid only) / reject with reason, via transitionBooking() with booking_status_history. 2026-12-17: rental handover done in Rentals Inventory: Hand over (picked up) / Mark returned, overdue rentals stay counted as out. Still to do: court in use / completed)
 - [x] Test: concurrent over-allocation, 48h expiry
 - [ ] Maestro flow 5 (book court / rent equipment)
 - [ ] QA checklist passed

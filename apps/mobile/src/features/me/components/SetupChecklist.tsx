@@ -4,6 +4,7 @@ import { Check, ChevronRight, Landmark, Lock, ShieldCheck, UserRound, type Lucid
 import { useTranslation } from "react-i18next";
 import { Pressable, Text, View } from "react-native";
 
+import { InfoButton } from "@/components/ui/InfoButton";
 import { colors, radii, spacing, typography } from "@/theme";
 
 import { SETUP_ROUTES, setupStep, type SetupStep } from "../setup";
@@ -37,10 +38,12 @@ export function SetupChecklist({ me }: { me: Me }) {
         borderColor: colors["primary-light"],
       }}
     >
-      <Text accessibilityRole="header" style={[typography.sectionTitle, { color: colors.navy }]}>
-        {t("setup.title")}
-      </Text>
-      <Text style={[typography.caption, { color: colors["text-secondary"] }]}>{t("setup.body")}</Text>
+      <View style={{ flexDirection: "row", alignItems: "center" }}>
+        <Text accessibilityRole="header" style={[typography.sectionTitle, { color: colors.navy, flex: 1 }]}>
+          {t("setup.title")}
+        </Text>
+        <InfoButton title={t("setup.title")} body={t("setup.body")} />
+      </View>
 
       {STEPS.map((step, i) => {
         const state = i < currentIndex ? "done" : i === currentIndex ? "next" : "locked";
@@ -92,7 +95,7 @@ export function SetupChecklist({ me }: { me: Me }) {
                   { color: state === "next" ? "#FFFFFF" : colors["text-secondary"] },
                 ]}
               >
-                {state === "next" ? t(`setup.steps.${step.key}.body`) : status}
+                {status}
               </Text>
             </View>
             {state === "next" ? <ChevronRight size={24} color="#FFFFFF" /> : null}

@@ -1,7 +1,7 @@
 import { BOOKING_RULES, BOOKING_TERMS_VERSION, EQUIPMENT_CODES, type EquipmentCode } from "@abucaynon/shared";
 import * as Crypto from "expo-crypto";
 import { router } from "expo-router";
-import { Building2, CircleAlert, Tent } from "lucide-react-native";
+import { CircleAlert, Tent } from "lucide-react-native";
 import { useState, type ComponentType } from "react";
 import { useTranslation } from "react-i18next";
 import { ScrollView, Text, View } from "react-native";
@@ -16,6 +16,7 @@ import { FormField } from "@/components/ui/FormField";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { SectionHeader } from "@/components/ui/SectionHeader";
 import { ErrorState, LoadingState } from "@/components/ui/StateViews";
+import { HeaderInfo } from "@/components/ui/InfoButton";
 import { ApiError, errorMessageKey } from "@/lib/api";
 import { manilaDate } from "@/lib/format";
 import { useRefreshOnFocus } from "@/lib/useRefreshOnFocus";
@@ -219,20 +220,7 @@ export function EquipmentBookingScreen() {
           maxLength={BOOKING_RULES.purposeMax}
         />
 
-        <View
-          style={{
-            flexDirection: "row",
-            gap: spacing.sm,
-            padding: spacing.md,
-            borderRadius: radii.md,
-            backgroundColor: colors["accent-surface"],
-          }}
-        >
-          <Building2 size={22} color={colors.warning} />
-          <Text style={[typography.caption, { color: colors["text-primary"], flex: 1 }]}>
-            {t("bookings.equipmentForm.pickupNote")}
-          </Text>
-        </View>
+        <HeaderInfo title={t("bookings.equipmentTitle")} body={t("bookings.equipmentForm.pickupNote")} />
 
         <TermsAgreement agreed={agreed} onChange={setAgreed} />
 

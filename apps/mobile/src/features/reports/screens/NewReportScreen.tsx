@@ -19,6 +19,7 @@ import { Screen } from "@/components/ui/Screen";
 import { SelectField } from "@/components/ui/SelectField";
 import { SwitchRow } from "@/components/ui/SwitchRow";
 import { ErrorState, LoadingState } from "@/components/ui/StateViews";
+import { HeaderInfo } from "@/components/ui/InfoButton";
 import { useMe, usePuroks } from "@/features/me/api";
 import { ApiError, errorMessageKey } from "@/lib/api";
 import { colors, radii, spacing, typography } from "@/theme";
@@ -108,7 +109,10 @@ export function NewReportScreen() {
 
   return (
     <Screen edges={[]} contentStyle={{ gap: spacing.lg }}>
-      <Text style={[typography.body, { color: colors["text-primary"] }]}>{t("reports.form.intro")}</Text>
+      <HeaderInfo
+        title={t("reports.newTitle")}
+        body={`${t("reports.form.intro")}\n\n${t("reports.form.dailyLimitNote", { limit: REPORT_RULES.dailyLimit })}`}
+      />
 
       <Controller
         control={control}
@@ -121,6 +125,7 @@ export function NewReportScreen() {
         name="description"
         render={({ field }) => (
           <FormField
+            testID="report-description"
             label={t("reports.form.description")}
             placeholder={t("reports.form.descriptionPlaceholder")}
             hint={t("reports.form.descriptionHint", { min: REPORT_RULES.descriptionMin })}
@@ -141,6 +146,7 @@ export function NewReportScreen() {
         name="purokId"
         render={({ field }) => (
           <SelectField
+            testID="report-purok"
             label={t("reports.form.purok")}
             placeholder={t("reports.form.purokPlaceholder")}
             options={puroks.data.items.map((p) => ({ value: p.id, label: p.name }))}
@@ -229,15 +235,13 @@ export function NewReportScreen() {
 
       <View style={{ gap: spacing.sm }}>
         <PrimaryButton
+          testID="report-submit"
           label={submitLabel}
           trailingIcon={busy ? undefined : <Send size={20} color="#FFFFFF" />}
           loading={busy}
           disabled={busy}
           onPress={() => void onSubmit()}
         />
-        <Text style={[typography.caption, { color: colors["text-secondary"], textAlign: "center" }]}>
-          {t("reports.form.dailyLimitNote", { limit: REPORT_RULES.dailyLimit })}
-        </Text>
       </View>
     </Screen>
   );

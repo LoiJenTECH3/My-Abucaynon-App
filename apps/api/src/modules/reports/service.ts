@@ -126,42 +126,51 @@ export async function listMyReports(db: Database, userId: string, cursor: string
   };
 }
 
-/** One of the caller's reports. Someone else's report is "not found" (no IDOR hints). */
-async function ownReport(db: Database, userId: string, reportId: string) {
+/** Columns every report detail needs (resident and staff views). */
+export const reportColumns = {
+  id: reports.id,
+  userId: reports.userId,
+  assignedTo: reports.assignedTo,
+  categoryCode: reportCategories.code,
+  status: reports.status,
+  description: reports.description,
+  purokId: reports.purokId,
+  purokName: puroks.name,
+  landmark: reports.landmark,
+  hideIdentity: reports.hideIdentity,
+  latitude: reports.latitude,
+  longitude: reports.longitude,
+  accuracyM: reports.locationAccuracyM,
+  createdAt: reports.createdAt,
+};
+
+/** One report by id, narrowed by `scope` (e.g. its owner). Anything else is "not found" (no IDOR hints). */
+export async function findReport(db: Database, reportId: string, scope?: SQL) {
   if (!/^[0-9a-f-]{36}$/i.test(reportId)) throw errors.notFound();
   const [row] = await db
-    .select({
-      id: reports.id,
-      categoryCode: reportCategories.code,
-      status: reports.status,
-      description: reports.description,
-      purokId: reports.purokId,
-      purokName: puroks.name,
-      landmark: reports.landmark,
-      hideIdentity: reports.hideIdentity,
-      latitude: reports.latitude,
-      longitude: reports.longitude,
-      accuracyM: reports.locationAccuracyM,
-      createdAt: reports.createdAt,
-    })
+    .select(reportColumns)
     .from(reports)
     .innerJoin(reportCategories, eq(reports.categoryId, reportCategories.id))
     .innerJoin(puroks, eq(reports.purokId, puroks.id))
-    .where(and(eq(reports.id, reportId), eq(reports.userId, userId)));
+    .where(and(eq(reports.id, reportId), scope));
   if (!row) throw errors.notFound();
   return row;
 }
+
+export type ReportRow = Awaited<ReturnType<typeof findReport>>;
+
+const ownReport = (db: Database, userId: string, reportId: string) => findReport(db, reportId, eq(reports.userId, userId));
 
 async function photosOf(db: Database, reportId: string) {
   return db.select().from(reportPhotos).where(eq(reportPhotos.reportId, reportId)).orderBy(asc(reportPhotos.position));
 }
 
-export async function getMyReport(db: Database, storage: PhotoStorage, userId: string, reportId: string): Promise<ReportDetail> {
-  const r = await ownReport(db, userId, reportId);
+/** The detail both residents and staff see: photos as short-lived signed URLs, history with public remarks. */
+export async function reportDetail(db: Database, storage: PhotoStorage, r: ReportRow): Promise<ReportDetail> {
   const [photos, history] = await Promise.all([
     photosOf(db, r.id),
     db
-      .select({ status: reportStatusHistory.toStatus, at: reportStatusHistory.createdAt })
+      .select({ status: reportStatusHistory.toStatus, at: reportStatusHistory.createdAt, remark: reportStatusHistory.reason })
       .from(reportStatusHistory)
       .where(eq(reportStatusHistory.reportId, r.id))
       .orderBy(asc(reportStatusHistory.createdAt)),
@@ -188,9 +197,13 @@ export async function getMyReport(db: Database, storage: PhotoStorage, userId: s
       thumbUrl: storage.configured ? storage.signedUrl(p.filePath, 400) : null,
     })),
     canAddPhotos: r.status === "received" && photos.length < REPORT_RULES.maxPhotos,
-    history: history.map((h) => ({ status: h.status, at: h.at.toISOString() })),
+    history: history.map((h) => ({ status: h.status, at: h.at.toISOString(), remark: h.remark })),
     createdAt: r.createdAt.toISOString(),
   };
+}
+
+export async function getMyReport(db: Database, storage: PhotoStorage, userId: string, reportId: string): Promise<ReportDetail> {
+  return reportDetail(db, storage, await ownReport(db, userId, reportId));
 }
 
 const photoFolder = (reportId: string) => `/reports/${reportId}`;

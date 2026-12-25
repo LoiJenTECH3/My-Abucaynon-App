@@ -14,6 +14,7 @@ import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { SectionHeader } from "@/components/ui/SectionHeader";
 import { SelectField } from "@/components/ui/SelectField";
 import { ErrorState, LoadingState } from "@/components/ui/StateViews";
+import { HeaderInfo } from "@/components/ui/InfoButton";
 import { ApiError, errorMessageKey } from "@/lib/api";
 import { formatHour, formatTime, manilaDate } from "@/lib/format";
 import { useRefreshOnFocus } from "@/lib/useRefreshOnFocus";
@@ -175,7 +176,7 @@ export function CourtBookingScreen() {
           />
         }
       >
-        <Text style={[typography.caption, { color: colors["text-secondary"] }]}>{t("bookings.courtForm.pickHint")}</Text>
+        <HeaderInfo title={t("bookings.courtTitle")} body={t("bookings.courtForm.pickHint")} />
 
         <MonthCalendar
           value={date}

@@ -1,4 +1,6 @@
 // Typed re-export of the shared design tokens.
+import { Platform } from "react-native";
+
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const tokens = require("./tokens.js") as {
   colors: Record<string, string>;
@@ -7,6 +9,9 @@ const tokens = require("./tokens.js") as {
   spacing: Record<"xs" | "sm" | "md" | "lg" | "xl" | "xxl" | "gutter" | "screenX", number>;
   radii: Record<"sm" | "md" | "lg" | "pill", number>;
 };
+
+/** Phones: the shorter, less-text layouts (no tile descriptions, two-column services). Same look as the web. */
+export const MINIMAL = Platform.OS !== "web";
 
 export const colors = tokens.colors;
 export const gradients = tokens.gradients;

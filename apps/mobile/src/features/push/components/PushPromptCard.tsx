@@ -5,6 +5,7 @@ import { View } from "react-native";
 
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { InfoButton } from "@/components/ui/InfoButton";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { Text } from "@/components/ui/Text";
 import { colors, spacing } from "@/theme";
@@ -27,14 +28,12 @@ export function PushPromptCard() {
   if (!canAsk || dismissed) return null;
   return (
     <Card style={{ gap: spacing.md }}>
-      <View style={{ flexDirection: "row", gap: spacing.md, alignItems: "flex-start" }}>
-        <BellRing size={28} color={colors.primary} />
-        <View style={{ flex: 1, gap: spacing.xs }}>
-          <Text variant="sectionTitle" color="navy">
-            {t("push.promptTitle")}
-          </Text>
-          <Text color="text-secondary">{t("push.promptBody")}</Text>
-        </View>
+      <View style={{ flexDirection: "row", gap: spacing.sm, alignItems: "center" }}>
+        <BellRing size={26} color={colors.primary} />
+        <Text variant="sectionTitle" color="navy" style={{ flex: 1 }}>
+          {t("push.promptTitle")}
+        </Text>
+        <InfoButton title={t("push.promptTitle")} body={t("push.promptBody")} />
       </View>
       <PrimaryButton
         label={t("push.enable")}
