@@ -330,6 +330,7 @@ function RequestForm({ existing }: { existing?: RequestDetail }) {
         name="purposeCode"
         render={({ field }) => (
           <SelectField
+            testID="request-purpose"
             label={t("requests.form.purpose")}
             placeholder={t("requests.form.purposePlaceholder")}
             options={REQUEST_PURPOSE_CODES.map((p) => ({ value: p, label: t(`requests.purposes.${p}`) }))}
@@ -386,6 +387,7 @@ function RequestForm({ existing }: { existing?: RequestDetail }) {
 
       <View style={{ gap: spacing.sm }}>
         <PrimaryButton
+          testID="request-submit"
           label={saving ? t("requests.form.sending") : t(existing ? "requests.resubmit.submit" : "requests.form.submit")}
           trailingIcon={saving ? undefined : <Send size={20} color="#FFFFFF" />}
           loading={saving}

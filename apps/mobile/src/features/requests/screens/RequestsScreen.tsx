@@ -53,6 +53,7 @@ export function RequestsScreen() {
         {DOCUMENT_TYPE_CODES.map((code) => (
           <Pressable
             key={code}
+            testID={`request-doc-${code}`}
             accessibilityRole="button"
             accessibilityLabel={`${t(`documents.${code}`)}. ${t(`documents.descriptions.${code}`)}`}
             accessibilityHint={t("requests.startHint")}

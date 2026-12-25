@@ -19,33 +19,7 @@ env:
     commands:
       - openLink: "myabucaynonapp://?__expo_url=${DEV_SERVER_URL}&__expo_disable_onboarding=1&__expo_disable_auto_launch=1"
 - waitForAnimationToEnd
-# Development build: the dev menu opens over the app on first load. Close it.
-- runFlow:
-    when:
-      visible: "Copy system info"
-    commands:
-      - tapOn: "Close"
-      - waitForAnimationToEnd
-# Signed out? The Welcome button can sit below the fold on short screens, so scroll to it.
-- runFlow:
-    when:
-      visible: "Welcome to"
-    commands:
-      - scrollUntilVisible:
-          element:
-            id: welcome-get-started
-          direction: DOWN
-      - tapOn:
-          id: welcome-get-started
-      - extendedWaitUntil:
-          visible:
-            id: sign-in-email
-          timeout: 15000
-- runFlow:
-    when:
-      visible:
-        id: sign-in-email
-    file: subflows/sign-in.yaml
+- runFlow: subflows/signed-in.yaml
 
 - extendedWaitUntil:
     visible: "Services"
