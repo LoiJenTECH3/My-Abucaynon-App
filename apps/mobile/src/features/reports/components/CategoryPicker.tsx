@@ -32,6 +32,7 @@ export function CategoryPicker({
           return (
             <Pressable
               key={code}
+              testID={`report-category-${code}`}
               accessibilityRole="radio"
               accessibilityState={{ selected, checked: selected }}
               accessibilityLabel={text}

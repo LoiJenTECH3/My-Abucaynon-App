@@ -20,6 +20,7 @@ export function SelectField<T extends string | number>({
   placeholder,
   error,
   searchable,
+  testID,
 }: {
   label: string;
   options: { value: T; label: string }[];
@@ -29,6 +30,8 @@ export function SelectField<T extends string | number>({
   error?: string;
   /** Adds a search box above the list that filters options by label. */
   searchable?: boolean;
+  /** For E2E tests: the field is `testID`, each option `testID-<value>`. */
+  testID?: string;
 }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -45,6 +48,7 @@ export function SelectField<T extends string | number>({
     <View style={{ gap: spacing.xs }}>
       <Text style={[typography.label, { color: colors.ink }]}>{label}</Text>
       <Pressable
+        testID={testID}
         accessibilityRole="button"
         accessibilityLabel={`${label}: ${current?.label ?? placeholder ?? ""}`}
         accessibilityHint={error ?? t("select.hint")}
@@ -133,6 +137,7 @@ export function SelectField<T extends string | number>({
               const selected = item.value === value;
               return (
                 <Pressable
+                  testID={testID ? `${testID}-${item.value}` : undefined}
                   accessibilityRole="radio"
                   accessibilityState={{ selected, checked: selected }}
                   accessibilityLabel={item.label}

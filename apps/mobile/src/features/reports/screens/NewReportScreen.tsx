@@ -125,6 +125,7 @@ export function NewReportScreen() {
         name="description"
         render={({ field }) => (
           <FormField
+            testID="report-description"
             label={t("reports.form.description")}
             placeholder={t("reports.form.descriptionPlaceholder")}
             hint={t("reports.form.descriptionHint", { min: REPORT_RULES.descriptionMin })}
@@ -145,6 +146,7 @@ export function NewReportScreen() {
         name="purokId"
         render={({ field }) => (
           <SelectField
+            testID="report-purok"
             label={t("reports.form.purok")}
             placeholder={t("reports.form.purokPlaceholder")}
             options={puroks.data.items.map((p) => ({ value: p.id, label: p.name }))}
@@ -233,6 +235,7 @@ export function NewReportScreen() {
 
       <View style={{ gap: spacing.sm }}>
         <PrimaryButton
+          testID="report-submit"
           label={submitLabel}
           trailingIcon={busy ? undefined : <Send size={20} color="#FFFFFF" />}
           loading={busy}

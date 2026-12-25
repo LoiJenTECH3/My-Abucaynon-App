@@ -5,6 +5,11 @@ import {
   requestTurnaroundSchema,
   residentsPageSchema,
   courtMonthSchema,
+  committeesSchema,
+  reportAssignOptionsSchema,
+  reportAssigneesSchema,
+  staffReportDetailSchema,
+  staffReportsPageSchema,
   staffBorrowersPageSchema,
   staffPendingBookingsPageSchema,
   staffCourtDaySchema,
@@ -16,6 +21,9 @@ import {
   type BookingActionData,
   type CourtBlockCreateData,
   type DocumentTypeCode,
+  type FlagUserData,
+  type ReportActionData,
+  type ReportCategoryCode,
   type RequestTransitionData,
   type VerifyResidentData,
 } from "@abucaynon/shared";
@@ -31,6 +39,7 @@ import { useApi } from "@/lib/api";
 
 export type ResidentFilters = { q: string; purokId?: number; verified?: boolean };
 export type RequestFilters = { q: string; status: string; documentCode?: DocumentTypeCode };
+export type ReportFilters = { status: string; categoryCode?: ReportCategoryCode; purokId?: number };
 
 export const staffKeys = {
   summary: ["staff", "summary"] as const,
@@ -47,7 +56,98 @@ export const staffKeys = {
   requests: ["staff", "requests"] as const,
   requestList: (f: RequestFilters) => ["staff", "requests", "list", f] as const,
   request: (id: string) => ["staff", "requests", "detail", id] as const,
+  reports: ["staff", "reports"] as const,
+  reportList: (f: ReportFilters) => ["staff", "reports", "list", f] as const,
+  report: (id: string) => ["staff", "reports", "detail", id] as const,
+  assignees: (reportId: string) => ["staff", "reports", "assignees", reportId] as const,
+  committees: ["staff", "committees"] as const,
 };
+
+/** Reports board, oldest first. Officials and Tanod get only the reports assigned to them. */
+export function useStaffReports(filters: ReportFilters, enabled = true) {
+  const api = useApi();
+  return useInfiniteQuery({
+    queryKey: staffKeys.reportList(filters),
+    initialPageParam: null as string | null,
+    queryFn: ({ pageParam, signal }) => {
+      const qs = new URLSearchParams({ limit: "20", status: filters.status });
+      if (pageParam) qs.set("cursor", pageParam);
+      if (filters.categoryCode) qs.set("categoryCode", filters.categoryCode);
+      if (filters.purokId) qs.set("purokId", String(filters.purokId));
+      return api(`/staff/reports?${qs.toString()}`, { schema: staffReportsPageSchema, signal });
+    },
+    getNextPageParam: (last) => last.nextCursor,
+    enabled,
+  });
+}
+
+/** One report (audited by the API). The reporter is null when hidden from this caller. */
+export function useStaffReport(id: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: staffKeys.report(id),
+    queryFn: ({ signal }) => api(`/staff/reports/${id}`, { schema: staffReportDetailSchema, signal }),
+    staleTime: 60_000,
+  });
+}
+
+/** Who a report can go to: its category's committee members (reports.assign only). */
+export function useReportAssignOptions(reportId: string, enabled: boolean) {
+  const api = useApi();
+  return useQuery({
+    queryKey: staffKeys.assignees(reportId),
+    queryFn: ({ signal }) => api(`/staff/reports/${reportId}/assignees`, { schema: reportAssignOptionsSchema, signal }),
+    enabled,
+  });
+}
+
+/** Super Admin: committees, the problems each covers, and their members. */
+export function useCommittees() {
+  const api = useApi();
+  return useQuery({
+    queryKey: staffKeys.committees,
+    queryFn: ({ signal }) => api("/staff/committees", { schema: committeesSchema, signal }),
+  });
+}
+
+/** Officials and Tanod who can be added to a committee. */
+export function useCommitteeCandidates(enabled: boolean) {
+  const api = useApi();
+  return useQuery({
+    queryKey: [...staffKeys.committees, "candidates"],
+    queryFn: ({ signal }) => api("/staff/committees/candidates", { schema: reportAssigneesSchema, signal }),
+    enabled,
+  });
+}
+
+export function useCommitteeMember() {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ committeeId, userId, remove }: { committeeId: number; userId: string; remove?: boolean }) =>
+      remove
+        ? api(`/staff/committees/${committeeId}/members/${userId}`, { method: "DELETE", schema: committeesSchema })
+        : api(`/staff/committees/${committeeId}/members`, { method: "POST", body: { userId }, schema: committeesSchema }),
+    onSuccess: (committees) => {
+      qc.setQueryData(staffKeys.committees, committees);
+      void qc.invalidateQueries({ queryKey: ["staff", "reports", "assignees"] });
+    },
+  });
+}
+
+export function useReportAction(id: string) {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: ReportActionData) =>
+      api(`/staff/reports/${id}/action`, { method: "POST", body: input, schema: staffReportDetailSchema }),
+    onSuccess: (report) => {
+      qc.setQueryData(staffKeys.report(id), report);
+      void qc.invalidateQueries({ queryKey: staffKeys.reports });
+      void qc.invalidateQueries({ queryKey: staffKeys.summary });
+    },
+  });
+}
 
 /** Requests queue, oldest first. `q` is a reference number (typed or scanned) or name words. */
 export function useStaffRequests(filters: RequestFilters) {
@@ -292,5 +392,95 @@ export function useDeleteCourtBlock() {
   return useMutation({
     mutationFn: (id: string) => api(`/staff/bookings/court/blocks/${id}`, { method: "DELETE" }),
     onSettled: () => void qc.invalidateQueries({ queryKey: staffKeys.bookings }),
+  });
+}
+
+/** Adds an internal note to a report (never shown to the reporter). */
+export function useAddReportNote(id: string) {
+  const api = useApi();
+  const qc = useQueryClient();
+  const [idempotencyKey, setKey] = useState(() => Crypto.randomUUID());
+  return useMutation({
+    mutationFn: (body: string) =>
+      api(`/staff/reports/${id}/notes`, {
+        method: "POST",
+        body: { body },
+        headers: { "Idempotency-Key": idempotencyKey },
+        schema: staffReportDetailSchema,
+      }),
+    onSuccess: (report) => {
+      setKey(Crypto.randomUUID());
+      qc.setQueryData(staffKeys.report(id), report);
+    },
+  });
+}
+
+/** Flags / unflags the person who sent a report, without revealing who they are. */
+export function useFlagReporter(reportId: string) {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: FlagUserData) =>
+      api(`/staff/reports/${reportId}/flag-reporter`, { method: "POST", body: input, schema: staffReportDetailSchema }),
+    onSuccess: (report) => {
+      qc.setQueryData(staffKeys.report(reportId), report);
+      void qc.invalidateQueries({ queryKey: staffKeys.residents });
+    },
+  });
+}
+
+/** Flags / unflags a resident from their record. */
+export function useFlagResident(id: string) {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: FlagUserData) =>
+      api(`/staff/residents/${id}/flag`, { method: "POST", body: input, schema: residentDetailSchema }),
+    onSuccess: (resident) => {
+      qc.setQueryData(staffKeys.resident(id), resident);
+      void qc.invalidateQueries({ queryKey: staffKeys.reports });
+    },
+  });
+}
+
+/** Creates (no `id`) or renames a committee. A retried create returns the same committee. */
+export function useSaveCommittee(id?: number) {
+  const api = useApi();
+  const qc = useQueryClient();
+  const [idempotencyKey, setKey] = useState(() => Crypto.randomUUID());
+  return useMutation({
+    mutationFn: (name: string) =>
+      id === undefined
+        ? api("/staff/committees", { method: "POST", body: { name }, headers: { "Idempotency-Key": idempotencyKey }, schema: committeesSchema })
+        : api(`/staff/committees/${id}`, { method: "PATCH", body: { name }, schema: committeesSchema }),
+    onSuccess: (committees) => {
+      setKey(Crypto.randomUUID());
+      qc.setQueryData(staffKeys.committees, committees);
+      void qc.invalidateQueries({ queryKey: ["staff", "reports", "assignees"] });
+    },
+  });
+}
+
+/** Deletes a committee no problem type uses (the API refuses the others). */
+export function useDeleteCommittee() {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => api(`/staff/committees/${id}`, { method: "DELETE", schema: committeesSchema }),
+    onSuccess: (committees) => qc.setQueryData(staffKeys.committees, committees),
+  });
+}
+
+/** Points a problem type at a committee (Super Admin). */
+export function useSetCategoryCommittee() {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ code, committeeId }: { code: ReportCategoryCode; committeeId: number }) =>
+      api(`/staff/report-categories/${code}`, { method: "PATCH", body: { committeeId }, schema: committeesSchema }),
+    onSuccess: (committees) => {
+      qc.setQueryData(staffKeys.committees, committees);
+      void qc.invalidateQueries({ queryKey: ["staff", "reports", "assignees"] });
+    },
   });
 }

@@ -14,6 +14,8 @@ export const staffSummarySchema = z.object({
   requestsPending: z.number().int().nonnegative().nullable(),
   /** reports.assign: Received (not yet assigned). */
   reportsUnassigned: z.number().int().nonnegative().nullable(),
+  /** reports.handle_assigned: Assigned + In Progress reports assigned to the caller. */
+  reportsAssignedToMe: z.number().int().nonnegative().nullable(),
   /** bookings.process: Pending. */
   bookingsPending: z.number().int().nonnegative().nullable(),
   /** residents.verify: residents with a profile who are not verified yet. */
@@ -80,6 +82,9 @@ export const residentDetailSchema = profileSchema.extend({
   role: z.enum(ROLE_KEYS),
   verifiedAt: isoDateTime.nullable(),
   verifiedByName: z.string().nullable(),
+  /** Flagged users can't send reports. */
+  flaggedAt: isoDateTime.nullable(),
+  flagReason: z.string().nullable(),
   createdAt: isoDateTime,
 });
 export type ResidentDetail = z.infer<typeof residentDetailSchema>;

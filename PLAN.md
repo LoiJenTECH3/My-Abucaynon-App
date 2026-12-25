@@ -141,19 +141,19 @@ How to use: when an item is done (merged, CI green, QA-checked), change `- [ ]` 
 - [x] Optional map pin (`expo-location` + `react-native-maps`)
 - [x] Up to 3 photos, compressed; retry on failed uploads
 - [x] Rate limit 5 reports/day; flagged users blocked (enforced in Postgres under a row lock instead of Upstash, which isn't set up yet)
-- [ ] My Reports list + report detail (timeline, public remarks): list, detail and timeline done; public remarks wait for Sprint 7
+- [x] My Reports list + report detail (timeline, public remarks): staff remarks show under their timeline step
 - [ ] QA checklist passed
 
 ## Sprint 7: Reports (staff and officials)
 
-- [ ] Committees CRUD + members (Super Admin)
-- [ ] Category → default committee mapping
-- [ ] Staff reports board (filters) + assign / reassign
-- [ ] "Assigned to me" list for officials and Tanod
-- [ ] Public remarks vs internal notes
-- [ ] Hidden reporter identity enforced in API + audited reveal
-- [ ] Close as invalid/duplicate + flag user
-- [ ] Tests: identity hiding, Tanod sees only assigned reports
+- [x] Committees CRUD + members (Super Admin): Dashboard → Committees (delete only when no problem type uses the committee)
+- [x] Category → default committee mapping (Dashboard → Committees → Problem types)
+- [x] Staff reports board (filters) + assign / reassign (Staff Tools → Requests → Reports; assignees are the category committee's members, or every official/Tanod while that committee has none)
+- [x] "Assigned to me" list for officials and Tanod (same board, scoped by the API; dashboard tile)
+- [x] Public remarks vs internal notes (remarks with each status change; internal notes for staff and the assignee only)
+- [x] Hidden reporter identity enforced in API + audited reveal
+- [x] Close as invalid/duplicate + flag user (flag/unflag from the report or the resident record, `reports.assign`; flagged users can't send reports)
+- [x] Tests: identity hiding, Tanod sees only assigned reports
 - [ ] Maestro flow 3 (file a report)
 - [ ] QA checklist passed
 

@@ -5,10 +5,18 @@ import {
   bookingActionSchema,
   courtBlockCreateSchema,
   courtMonthQuerySchema,
+  REPORT_CATEGORY_CODES,
+  categoryCommitteeSchema,
+  committeeMemberAddSchema,
+  committeeNameSchema,
+  flagUserSchema,
   pageQuerySchema,
+  reportActionSchema,
+  reportNoteCreateSchema,
   requestTransitionSchema,
   residentsQuerySchema,
   staffBookingsDayQuerySchema,
+  staffReportsQuerySchema,
   staffRequestsQuerySchema,
   verifyResidentSchema,
   type StaffSummary,
@@ -37,8 +45,26 @@ import {
   staffCourtDay,
   staffInventoryDay,
 } from "../bookings/service";
+import {
+  addCommitteeMember,
+  createCommittee,
+  deleteCommittee,
+  listCommittees,
+  setCategoryCommittee,
+  removeCommitteeMember,
+  renameCommittee,
+} from "../reports/committees";
+import {
+  addReportNote,
+  assignOptions,
+  flagReporter,
+  getStaffReport,
+  listAssignees,
+  listStaffReports,
+  processReport,
+} from "../reports/staff";
 import { getForStaff, listQueue, processRequest, requestTurnaround } from "../requests/service";
-import { getResident, listResidents, verifyResident } from "./residents";
+import { flagResident, getResident, listResidents, verifyResident } from "./residents";
 
 /** Route ids that aren't UUIDs can't exist: answer 404 instead of a database error. */
 function routeId(id: unknown): string {
@@ -64,11 +90,15 @@ export function staffRoutes(db: Database, storage: PhotoStorage) {
       return row?.n ?? 0;
     };
 
-    const [requestsPending, reportsUnassigned, bookingsPending, residentsToVerify] = await Promise.all([
+    const user = currentUser(req);
+    const [requestsPending, reportsUnassigned, reportsAssignedToMe, bookingsPending, residentsToVerify] = await Promise.all([
       can("requests.process")
         ? total(documentRequests, inArray(documentRequests.status, ["submitted", "under_review"]))
         : null,
       can("reports.assign") ? total(reports, eq(reports.status, "received")) : null,
+      can("reports.handle_assigned")
+        ? total(reports, and(eq(reports.assignedTo, user.id), inArray(reports.status, ["assigned", "in_progress"])))
+        : null,
       can("bookings.process") ? total(bookings, eq(bookings.status, "pending")) : null,
       can("residents.verify")
         ? db
@@ -80,7 +110,7 @@ export function staffRoutes(db: Database, storage: PhotoStorage) {
         : null,
     ]);
 
-    const body: StaffSummary = { requestsPending, reportsUnassigned, bookingsPending, residentsToVerify };
+    const body: StaffSummary = { requestsPending, reportsUnassigned, reportsAssignedToMe, bookingsPending, residentsToVerify };
     res.json(body);
   });
 
@@ -100,6 +130,13 @@ export function staffRoutes(db: Database, storage: PhotoStorage) {
   router.post("/residents/:id/verify", requirePermission("residents.verify"), async (req, res) => {
     const input = parse(verifyResidentSchema, req.body);
     const resident = await verifyResident(db, currentUser(req).id, routeId(req.params.id), input, req.ip);
+    requestPushDispatch();
+    res.json(resident);
+  });
+
+  router.post("/residents/:id/flag", requirePermission("reports.assign"), async (req, res) => {
+    const input = parse(flagUserSchema, req.body);
+    const resident = await flagResident(db, { id: currentUser(req).id, ip: req.ip }, routeId(req.params.id), input);
     requestPushDispatch();
     res.json(resident);
   });
@@ -157,14 +194,14 @@ export function staffRoutes(db: Database, storage: PhotoStorage) {
   });
 
   // ── Court blocks (Sprint 9): close hours for events or maintenance ──
-  router.post("/bookings/court/blocks", requirePermission("bookings.process"), async (req, res) => {
+  router.post("/bookings/court/blocks", requirePermission("blocked_dates.manage"), async (req, res) => {
     const key = idempotencyKey(req);
     const user = currentUser(req);
     const result = await createCourtBlock(db, { id: user.id, ip: req.ip }, parse(courtBlockCreateSchema, req.body), key);
     res.status(result.created ? 201 : 200).json({ id: result.id });
   });
 
-  router.delete("/bookings/court/blocks/:id", requirePermission("bookings.process"), async (req, res) => {
+  router.delete("/bookings/court/blocks/:id", requirePermission("blocked_dates.manage"), async (req, res) => {
     const user = currentUser(req);
     await deleteCourtBlock(db, { id: user.id, ip: req.ip }, routeId(req.params.id));
     res.status(204).end();
@@ -200,6 +237,100 @@ export function staffRoutes(db: Database, storage: PhotoStorage) {
     await processRequest(db, staffActor(req), id, parse(requestTransitionSchema, req.body));
     requestPushDispatch();
     res.json(await getForStaff(db, storage, staffActor(req), id));
+  });
+
+  // ── Reports board (Sprint 7): staff see all; officials and Tanod only theirs ──
+  const reportsView = requireAnyPermission(["reports.view_all", "reports.handle_assigned"]);
+  const reportActor = (req: Parameters<typeof currentUser>[0]) => {
+    const user = currentUser(req);
+    return { id: user.id, permissions: user.permissions, ip: req.ip };
+  };
+
+  router.get("/reports", reportsView, async (req, res) => {
+    res.json(await listStaffReports(db, reportActor(req), parse(staffReportsQuerySchema, req.query)));
+  });
+
+  router.get("/reports/:id/assignees", requirePermission("reports.assign"), async (req, res) => {
+    res.json(await assignOptions(db, routeId(req.params.id)));
+  });
+
+  router.get("/reports/:id", reportsView, async (req, res) => {
+    res.json(await getStaffReport(db, storage, reportActor(req), routeId(req.params.id)));
+  });
+
+  router.post("/reports/:id/action", reportsView, async (req, res) => {
+    const id = routeId(req.params.id);
+    await processReport(db, reportActor(req), id, parse(reportActionSchema, req.body));
+    requestPushDispatch();
+    res.json(await getStaffReport(db, storage, reportActor(req), id));
+  });
+
+  router.post("/reports/:id/notes", reportsView, async (req, res) => {
+    const id = routeId(req.params.id);
+    const key = idempotencyKey(req);
+    await addReportNote(db, reportActor(req), id, parse(reportNoteCreateSchema, req.body).body, key);
+    res.status(201).json(await getStaffReport(db, storage, reportActor(req), id));
+  });
+
+  router.post("/reports/:id/flag-reporter", requirePermission("reports.assign"), async (req, res) => {
+    const id = routeId(req.params.id);
+    await flagReporter(db, reportActor(req), id, parse(flagUserSchema, req.body));
+    requestPushDispatch();
+    res.json(await getStaffReport(db, storage, reportActor(req), id));
+  });
+
+  // ── Committees (Super Admin): who handles which problems ──
+  const committeesManage = requirePermission("committees.manage");
+  const committeeId = (id: unknown) => {
+    const parsed = z.coerce.number().int().positive().safeParse(id);
+    if (!parsed.success) throw errors.notFound();
+    return parsed.data;
+  };
+
+  router.get("/committees", committeesManage, async (_req, res) => {
+    res.json(await listCommittees(db));
+  });
+
+  router.post("/committees", committeesManage, async (req, res) => {
+    const key = idempotencyKey(req);
+    const { name } = parse(committeeNameSchema, req.body);
+    const created = await createCommittee(db, { id: currentUser(req).id, ip: req.ip }, name, key);
+    res.status(created ? 201 : 200).json(await listCommittees(db));
+  });
+
+  router.patch("/committees/:id", committeesManage, async (req, res) => {
+    const { name } = parse(committeeNameSchema, req.body);
+    await renameCommittee(db, { id: currentUser(req).id, ip: req.ip }, committeeId(req.params.id), name);
+    res.json(await listCommittees(db));
+  });
+
+  router.delete("/committees/:id", committeesManage, async (req, res) => {
+    await deleteCommittee(db, { id: currentUser(req).id, ip: req.ip }, committeeId(req.params.id));
+    res.json(await listCommittees(db));
+  });
+
+  router.patch("/report-categories/:code", committeesManage, async (req, res) => {
+    const code = z.enum(REPORT_CATEGORY_CODES).safeParse(req.params.code);
+    if (!code.success) throw errors.notFound();
+    const { committeeId: target } = parse(categoryCommitteeSchema, req.body);
+    await setCategoryCommittee(db, { id: currentUser(req).id, ip: req.ip }, code.data, target);
+    res.json(await listCommittees(db));
+  });
+
+  /** Everyone who can sit on a committee: users whose role handles reports. */
+  router.get("/committees/candidates", committeesManage, async (_req, res) => {
+    res.json(await listAssignees(db));
+  });
+
+  router.post("/committees/:id/members", committeesManage, async (req, res) => {
+    const { userId } = parse(committeeMemberAddSchema, req.body);
+    await addCommitteeMember(db, { id: currentUser(req).id, ip: req.ip }, committeeId(req.params.id), userId);
+    res.json(await listCommittees(db));
+  });
+
+  router.delete("/committees/:id/members/:userId", committeesManage, async (req, res) => {
+    await removeCommitteeMember(db, { id: currentUser(req).id, ip: req.ip }, committeeId(req.params.id), routeId(req.params.userId));
+    res.json(await listCommittees(db));
   });
 
   return router;

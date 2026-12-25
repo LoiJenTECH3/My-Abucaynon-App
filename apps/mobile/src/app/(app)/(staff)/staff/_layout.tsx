@@ -16,6 +16,7 @@ export default function StaffDashboardStack() {
         name="index"
         options={{ title: t("staff.title"), headerLeft: () => <HeaderBackButton fallback="/profile" />, headerShown: !desktop }}
       />
+      <Stack.Screen name="committees" options={{ title: t("staff.committees.title"), headerShown: !desktop }} />
     </Stack>
   );
 }

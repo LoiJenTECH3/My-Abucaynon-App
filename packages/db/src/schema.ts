@@ -102,7 +102,9 @@ export const users = pgTable(
       .references(() => roles.id),
     verifiedAt: timestamp("verified_at", { withTimezone: true }),
     verifiedBy: uuid("verified_by").references((): AnyPgColumn => users.id),
+    /** Set by staff (reports.assign): a flagged user can't send reports. Who and when is in the audit log. */
     flaggedAt: timestamp("flagged_at", { withTimezone: true }),
+    flagReason: text("flag_reason"),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     locale: locale("locale"),
     createdAt: createdAt(),
@@ -252,7 +254,24 @@ export const requestAttachments = pgTable(
 export const committees = pgTable("committees", {
   id: serial("id").primaryKey(),
   name: text("name").notNull().unique(),
+  /** Idempotency-Key of the create call, so a retried create returns the same committee. */
+  idempotencyKey: text("idempotency_key").unique(),
 });
+
+/** Who sits on a committee (officials and Tanod). Reports of its categories are assigned to them. */
+export const committeeMembers = pgTable(
+  "committee_members",
+  {
+    committeeId: integer("committee_id")
+      .notNull()
+      .references(() => committees.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.committeeId, t.userId] }), index("committee_members_user_idx").on(t.userId)],
+);
 
 export const reportCategories = pgTable("report_categories", {
   id: serial("id").primaryKey(),
@@ -282,6 +301,8 @@ export const reports = pgTable(
     locationAccuracyM: doublePrecision("location_accuracy_m"),
     hideIdentity: boolean("hide_identity").notNull().default(false),
     status: reportStatus("status").notNull().default("received"),
+    /** The official or Tanod handling it (a user whose role holds reports.handle_assigned). */
+    assignedTo: uuid("assigned_to").references(() => users.id),
     /** The app's Idempotency-Key: a retried submit returns the same report. */
     idempotencyKey: text("idempotency_key"),
     createdAt: createdAt(),
@@ -289,6 +310,8 @@ export const reports = pgTable(
   },
   (t) => [
     index("reports_user_idx").on(t.userId, t.createdAt),
+    index("reports_status_idx").on(t.status, t.createdAt),
+    index("reports_assigned_idx").on(t.assignedTo, t.status),
     uniqueIndex("reports_user_idempotency_uq").on(t.userId, t.idempotencyKey),
   ],
 );
@@ -327,6 +350,26 @@ export const reportStatusHistory = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index("report_status_history_report_idx").on(t.reportId, t.createdAt)],
+);
+
+/** Internal notes on a report: staff, the assigned official and admins only, never the reporter. */
+export const reportNotes = pgTable(
+  "report_notes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    reportId: uuid("report_id")
+      .notNull()
+      .references(() => reports.id, { onDelete: "cascade" }),
+    authorId: uuid("author_id").references(() => users.id),
+    body: text("body").notNull(),
+    /** The app's Idempotency-Key: a retried save returns the same note. */
+    idempotencyKey: text("idempotency_key"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("report_notes_report_idx").on(t.reportId, t.createdAt),
+    uniqueIndex("report_notes_author_idempotency_uq").on(t.authorId, t.idempotencyKey),
+  ],
 );
 
 // ── Bookings ─────────────────────────────────────────────────────────

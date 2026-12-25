@@ -7,12 +7,13 @@ import {
   type VerifyResidentInput,
 } from "@abucaynon/shared";
 import { useLocalSearchParams } from "expo-router";
-import { CircleCheck, LockKeyhole, ShieldCheck } from "lucide-react-native";
+import { CircleCheck, Flag, LockKeyhole, ShieldCheck } from "lucide-react-native";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 
+import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { ConfirmationDialog } from "@/components/ui/ConfirmationDialog";
 import { FormField } from "@/components/ui/FormField";
@@ -27,7 +28,8 @@ import { errorMessageKey } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { colors, radii, spacing, typography } from "@/theme";
 
-import { useResident, useVerifyResident } from "../api";
+import { useFlagResident, useResident, useVerifyResident } from "../api";
+import { FlagDialog } from "../components/FlagDialog";
 import { DESKTOP_MAX_WIDTH, useStaffGrid } from "./StaffDesktopDashboard";
 
 function fullName(r: ResidentDetail) {
@@ -44,7 +46,7 @@ function Field({ label, value, half }: { label: string; value: string; half?: bo
   );
 }
 
-function Note({ icon: Icon, tone, text }: { icon: typeof ShieldCheck; tone: "info" | "success"; text: string }) {
+function Note({ icon: Icon, tone, text }: { icon: typeof ShieldCheck; tone: "info" | "success" | "error"; text: string }) {
   return (
     <View
       accessibilityRole={tone === "success" ? "alert" : undefined}
@@ -75,6 +77,9 @@ export function ResidentDetailScreen() {
 function ResidentView({ resident, onRefresh, refreshing }: { resident: ResidentDetail; onRefresh: () => void; refreshing: boolean }) {
   const { t } = useTranslation();
   const canVerify = useCan("residents.verify");
+  const canFlag = useCan("reports.assign");
+  const flag = useFlagResident(resident.id);
+  const [flagging, setFlagging] = useState(false);
   const { data: me } = useMe();
   const [justVerified, setJustVerified] = useState(false);
   const name = fullName(resident);
@@ -84,6 +89,29 @@ function ResidentView({ resident, onRefresh, refreshing }: { resident: ResidentD
     <>
       <Note icon={LockKeyhole} tone="info" text={t("staff.residents.privacyNote")} />
       {justVerified ? <Note icon={CircleCheck} tone="success" text={t("staff.residents.verifiedDone", { name })} /> : null}
+      {resident.flaggedAt ? (
+        <Note
+          icon={Flag}
+          tone="error"
+          text={t("staff.flag.flaggedOn", { date: formatDate(resident.flaggedAt), reason: resident.flagReason ?? "—" })}
+        />
+      ) : null}
+      {canFlag && resident.id !== me?.id ? (
+        <Button
+          label={t(resident.flaggedAt ? "staff.flag.unflag" : "staff.flag.flag")}
+          icon={Flag}
+          variant={resident.flaggedAt ? "secondary" : "text"}
+          onPress={() => setFlagging(true)}
+        />
+      ) : null}
+      {flagging ? (
+        <FlagDialog
+          flagged={resident.flaggedAt !== null}
+          loading={flag.isPending}
+          onSubmit={(input, done) => flag.mutate(input, done)}
+          onClose={() => setFlagging(false)}
+        />
+      ) : null}
     </>
   );
   const verify =

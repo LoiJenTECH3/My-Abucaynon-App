@@ -11,6 +11,7 @@ import {
   Search,
   ShieldCheck,
   UserCheck,
+  UsersRound,
   type LucideIcon,
 } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
@@ -349,6 +350,7 @@ function QuickActions() {
       href: { pathname: "/residents", params: { verified: "false" } },
     },
     useCan("bookings.process") && { icon: CalendarDays, label: t("staff.web.actions.courtSchedule"), href: "/bookings" },
+    useCan("committees.manage") && { icon: UsersRound, label: t("staff.committees.title"), href: "/staff/committees" },
   ].filter((a) => a !== false) as { icon: LucideIcon; label: string; href: Href; primary?: boolean }[];
   if (actions.length === 0) return null;
   return (

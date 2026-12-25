@@ -80,6 +80,7 @@ export function WelcomeScreen() {
       </View>
 
       <PrimaryButton
+        testID="welcome-get-started"
         className="mt-[18px]"
         height={72}
         label={t("welcome.getStarted")}

@@ -17,6 +17,8 @@ type Props = {
   /** Font size of the label; auth screens use the larger mockup size. */
   fontSize?: number;
   accessibilityHint?: string;
+  /** For E2E tests (Maestro `id`). */
+  testID?: string;
 };
 
 const SPRING = { damping: 18, stiffness: 320, mass: 0.6 };
@@ -37,6 +39,7 @@ export function PrimaryButton({
   disabled = false,
   fontSize = 19,
   accessibilityHint,
+  testID,
 }: Props) {
   const radius = height / 2;
   const inactive = disabled || loading;
@@ -61,6 +64,7 @@ export function PrimaryButton({
     >
       <Animated.View style={[{ flex: 1, borderRadius: radius }, animated]}>
       <Pressable
+        testID={testID}
         accessibilityRole="button"
         accessibilityLabel={label}
         accessibilityHint={accessibilityHint}

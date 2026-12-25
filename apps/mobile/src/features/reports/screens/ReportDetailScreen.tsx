@@ -25,14 +25,15 @@ import { ReportMap } from "../components/ReportMap";
 import type { LocalPhoto } from "../photos";
 
 /** The usual route of a report; Resolved and Closed end it. */
-const REPORT_PATH: readonly ReportStatus[] = ["received", "assigned", "in_progress", "resolved"];
-const REPORT_FINALS: readonly ReportStatus[] = ["resolved", "closed"];
+export const REPORT_PATH: readonly ReportStatus[] = ["received", "assigned", "in_progress", "resolved"];
+export const REPORT_FINALS: readonly ReportStatus[] = ["resolved", "closed"];
 
-function Banner({ tone, text }: { tone: "success" | "warning" | "error"; text: string }) {
+function Banner({ tone, text, testID }: { tone: "success" | "warning" | "error"; text: string; testID?: string }) {
   const Icon = tone === "success" ? CircleCheck : CircleAlert;
   const color = tone === "success" ? colors.success : tone === "warning" ? colors.warning : colors.error;
   return (
     <View
+      testID={testID}
       accessibilityRole="alert"
       style={{
         flexDirection: "row",
@@ -58,11 +59,14 @@ function Field({ label, value }: { label: string; value: string }) {
 }
 
 /** Opens the pin in Apple Maps / Google Maps, falling back to the Google Maps website. */
-function openInMaps({ latitude, longitude }: { latitude: number; longitude: number }) {
+export function openInMaps({ latitude, longitude }: { latitude: number; longitude: number }) {
   const ll = `${latitude},${longitude}`;
   const url = Platform.OS === "ios" ? `maps:?q=${ll}&ll=${ll}` : `geo:${ll}?q=${ll}`;
   Linking.openURL(url).catch(() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${ll}`));
 }
+
+/** Status history for the timeline; staff remarks show under their step. */
+export const reportHistory = (report: ReportDetail) => report.history.map((h) => ({ status: h.status, at: h.at, reason: h.remark }));
 
 /** One of the resident's reports: status, what they sent, the pin, photos, and the status history. */
 export function ReportDetailScreen() {
@@ -125,7 +129,7 @@ function ReportDetailView({
 
   return (
     <Screen edges={[]} onRefresh={onRefresh} refreshing={refreshing} contentStyle={{ gap: spacing.lg }}>
-      {sent === "1" ? <Banner tone="success" text={t("reports.detail.sent")} /> : null}
+      {sent === "1" ? <Banner testID="report-sent" tone="success" text={t("reports.detail.sent")} /> : null}
       {sent === "photos" ? <Banner tone="warning" text={t("reports.photos.someFailed")} /> : null}
 
       <Card style={{ gap: spacing.sm }}>
@@ -221,7 +225,7 @@ function ReportDetailView({
         <SectionHeader title={t("reports.detail.timeline")} />
         <Card>
           <StatusTimeline
-            steps={buildTimeline(report.history, REPORT_PATH, REPORT_FINALS, (status) => t(`status.report.${status}`))}
+            steps={buildTimeline(reportHistory(report), REPORT_PATH, REPORT_FINALS, (status) => t(`status.report.${status}`))}
           />
         </Card>
       </View>

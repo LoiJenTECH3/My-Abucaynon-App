@@ -1,5 +1,5 @@
 import { profiles, puroks, roles, users, type Database, type Tx } from "@abucaynon/db";
-import type { ResidentDetail, VerifyResidentData } from "@abucaynon/shared";
+import type { FlagUserData, ResidentDetail, VerifyResidentData } from "@abucaynon/shared";
 import { and, desc, eq, ilike, isNotNull, isNull, lt, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
@@ -67,6 +67,8 @@ async function selectResident(tx: Tx, id: string): Promise<ResidentDetail | null
       email: users.email,
       role: roles.key,
       verifiedAt: users.verifiedAt,
+      flaggedAt: users.flaggedAt,
+      flagReason: users.flagReason,
       createdAt: users.createdAt,
       verifierFirst: verifier.firstName,
       verifierLast: verifier.lastName,
@@ -87,6 +89,8 @@ async function selectResident(tx: Tx, id: string): Promise<ResidentDetail | null
     role: row.role as ResidentDetail["role"],
     verifiedAt: row.verifiedAt?.toISOString() ?? null,
     verifiedByName: row.verifierFirst ? `${row.verifierFirst} ${row.verifierLast ?? ""}`.trim() : null,
+    flaggedAt: row.flaggedAt?.toISOString() ?? null,
+    flagReason: row.flagReason,
     createdAt: row.createdAt.toISOString(),
     firstName: p.firstName,
     middleName: p.middleName,
@@ -149,6 +153,60 @@ export function verifyResident(db: Database, actorId: string, id: string, input:
       url: "/services",
     });
 
+    const resident = await selectResident(tx, id);
+    if (!resident) throw errors.notFound();
+    return resident;
+  });
+}
+
+/**
+ * Flags or unflags a user (reports.assign). A flagged user can't send reports. The
+ * reason stays internal (audit + resident record); the user is told only that
+ * reporting is paused, or back. Setting the state it already has changes nothing.
+ * Call requestPushDispatch() after the transaction commits.
+ */
+export async function setUserFlag(
+  tx: Tx,
+  actor: { id: string; ip?: string },
+  userId: string,
+  input: FlagUserData,
+) {
+  const [target] = await tx
+    .select({ flaggedAt: users.flaggedAt, flagReason: users.flagReason })
+    .from(users)
+    .where(and(eq(users.id, userId), isNull(users.deletedAt)))
+    .for("update");
+  if (!target) throw errors.notFound();
+  if (userId === actor.id) throw errors.forbidden();
+  if ((target.flaggedAt !== null) === input.flagged) return;
+
+  const flaggedAt = input.flagged ? new Date() : null;
+  const flagReason = input.flagged ? (input.reason ?? null) : null;
+  await tx.update(users).set({ flaggedAt, flagReason, updatedAt: new Date() }).where(eq(users.id, userId));
+  await audit(tx, {
+    actorId: actor.id,
+    action: input.flagged ? "resident.flag" : "resident.unflag",
+    entityType: "resident",
+    entityId: userId,
+    before: { flaggedAt: target.flaggedAt?.toISOString() ?? null, reason: target.flagReason },
+    after: { flaggedAt: flaggedAt?.toISOString() ?? null, reason: flagReason },
+    ip: actor.ip,
+  });
+  const notice = input.flagged ? "reportingPaused" : "reportingRestored";
+  await notify(tx, [userId], {
+    type: input.flagged ? "resident_flagged" : "resident_unflagged",
+    entityType: "resident",
+    entityId: userId,
+    titleKey: `notifications.types.${notice}.title`,
+    bodyKey: `notifications.types.${notice}.body`,
+    url: "/services",
+  });
+}
+
+/** Staff → resident record → Flag / Unflag. Returns the updated record. */
+export function flagResident(db: Database, actor: { id: string; ip?: string }, id: string, input: FlagUserData) {
+  return db.transaction(async (tx) => {
+    await setUserFlag(tx, actor, id, input);
     const resident = await selectResident(tx, id);
     if (!resident) throw errors.notFound();
     return resident;
